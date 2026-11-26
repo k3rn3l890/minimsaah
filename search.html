@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="/assets/img/logo.png">
+<link rel="apple-touch-icon" href="/assets/img/logo.png">
+<title>Search | MINIMSAAH</title>
+<meta name="description" content="Search stories, videos, documentaries and events from MINIMSAAH, Accra, Ghana.">
+<link rel="canonical" href="https://minimsaah.vercel.app/search">
+<meta name="robots" content="noindex, follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Search | MINIMSAAH">
+<meta property="og:description" content="Search stories, videos, documentaries and events from MINIMSAAH, Accra, Ghana.">
+<meta property="og:image" content="https://dndiajfohpmnmocmmokt.supabase.co/storage/v1/object/public/minimsaah-media/0be6735e-acf2-4513-aacb-71189871230c.jpg">
+<meta property="og:url" content="https://minimsaah.vercel.app/search">
+<meta property="og:site_name" content="MINIMSAAH">
+<meta property="og:locale" content="en_GH">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Search | MINIMSAAH">
+<meta name="twitter:description" content="Search stories, videos, documentaries and events from MINIMSAAH, Accra, Ghana.">
+<meta name="twitter:image" content="https://dndiajfohpmnmocmmokt.supabase.co/storage/v1/object/public/minimsaah-media/0be6735e-acf2-4513-aacb-71189871230c.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/tailwind.css">
+<script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js" integrity="sha384-ZBvlAMcOinSpqbKp+h0PpJxrDWCO8veRjvEhIc+Wg2Um8ZUKrbyNtJChA7FhNtCF" crossorigin="anonymous"></script>
+<style>
+*:focus-visible{outline:2px solid #E63946;outline-offset:2px;border-radius:4px}
+.search-chip{display:inline-flex;items-center;gap:6px}
+.result-card{display:block}
+</style>
+</head>
+<body class="bg-[#050505] text-white font-['Inter',sans-serif] m-0 overflow-x-hidden selection:bg-[#E63946] selection:text-white">
+<div style="position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:0.04;background-image:url('data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noise\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.8\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noise)\'/%3E%3C/svg%3E');"></div>
+
+<!-- NAVIGATION -->
+<nav class="fixed top-0 left-0 right-0 px-4 sm:px-6 py-4 md:px-12 md:py-8 flex items-center gap-3 z-50 text-white bg-[#050505]/90 backdrop-blur-md border-b border-white/5" style="padding-top: max(1rem, env(safe-area-inset-top)); box-sizing: border-box;">
+  <button id="menu-toggle" class="md:hidden group flex items-center justify-center w-12 h-12 shrink-0 relative bg-white/[0.08] border border-white/15 backdrop-blur-sm shadow-[0_2px_12px_rgba(0,0,0,0.6)] rounded-sm touch-manipulation active:bg-white/10 active:scale-[0.98] transition-all" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-drawer">
+    <svg id="menu-icon-open" class="absolute w-[22px] h-[22px] sm:w-6 sm:h-6 text-white pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>
+    <svg id="menu-icon-close" class="absolute w-[22px] h-[22px] sm:w-6 sm:h-6 text-[#E63946] opacity-0 pointer-events-none transition-opacity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <a href="/index.html" class="absolute left-1/2 -translate-x-1/2 md:static md:left-auto md:translate-x-0 md:flex-1 md:min-w-0 flex items-center">
+    <img src="/assets/img/logo.png" alt="MINIMSAAH" width="3834" height="1093" class="h-10 sm:h-10 md:h-14 w-auto max-w-[200px] sm:max-w-[280px] md:max-w-none"><span class="sr-only">MINIMSAAH</span>
+  </a>
+  <!-- Search bar in header: sits between centered logo and right-aligned nav links -->
+  <div class="hidden md:flex items-center gap-2 flex-1 max-w-xs">
+    <div class="relative w-full group">
+      <input id="header-search" type="search" placeholder="Search stories, videos, documentaries…" aria-label="Search" class="w-full bg-white/5 border border-white/10 rounded-sm pl-9 pr-4 py-2.5 text-sm placeholder:text-gray-600 focus:border-[#E63946]/50 focus:outline-none transition-colors">
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"><iconify-icon icon="mdi:magnify" width="16" height="16"></iconify-icon></span>
+      <button id="header-search-clear" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white opacity-0 group-focus-within:opacity-100 transition-opacity" aria-label="Clear search" title="Clear search"><iconify-icon icon="mdi:close" width="14" height="14"></iconify-icon></button>
+    </div>
+  </div>
+  <div class="hidden md:flex gap-6 text-xs font-medium tracking-widest uppercase opacity-80 ml-auto">
+    <a href="/index.html#about" class="hover:text-[#E63946]">About Me</a>
+    <a href="/index.html#videos" class="hover:text-[#E63946]">Video Stories</a>
+    <a href="/index.html#news" class="hover:text-[#E63946]">News & Articles</a>
+    <a href="/index.html#docs" class="hover:text-[#E63946]">Documentaries</a>
+    <a href="/index.html#events" class="hover:text-[#E63946]">Events & Promos</a>
+  </div>
+  <div class="md:hidden w-12 h-12 shrink-0 ml-auto pointer-events-none" aria-hidden="true"></div>
+</nav>
+
+<!-- MOBILE DRAWER OVERLAY -->
+<div id="mobile-drawer-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9998] opacity-0 pointer-events-none" aria-hidden="true"></div>
+
+<!-- MOBILE DRAWER -->
+<div id="mobile-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[380px] bg-[#050505] z-[9999] translate-x-full pointer-events-none flex flex-col border-l border-white/5" style="padding-bottom: env(safe-area-inset-bottom);" role="dialog" aria-modal="true" aria-label="Navigation menu">
+  <div class="flex items-center justify-center px-6 py-4 md:px-12 md:py-8 border-b border-white/5">
+    <span class="font-['Space_Grotesk',sans-serif] text-xl font-medium tracking-[0.25em] text-white uppercase">MINIMSAAH</span>
+  </div>
+  <div class="flex flex-col px-6 md:px-12 gap-1 mt-4">
+    <a href="/index.html#about" class="drawer-link group flex items-center gap-4 py-4 border-b border-white/5 text-white no-underline opacity-0 translate-y-4 touch-manipulation active:bg-white/5">
+      <span class="text-xs font-mono text-[#E63946] tracking-widest w-8">01</span>
+      <span class="font-['Space_Grotesk',sans-serif] text-2xl font-medium tracking-tight group-hover:text-[#E63946] transition-colors">About Me</span>
+    </a>
+    <a href="/index.html#videos" class="drawer-link group flex items-center gap-4 py-4 border-b border-white/5 text-white no-underline opacity-0 translate-y-4 touch-manipulation active:bg-white/5">
+      <span class="text-xs font-mono text-[#E63946] tracking-widest w-8">02</span>
+      <span class="font-['Space_Grotesk',sans-serif] text-2xl font-medium tracking-tight group-hover:text-[#E63946] transition-colors">Video Stories</span>
+    </a>
+    <a href="/index.html#news" class="drawer-link group flex items-center gap-4 py-4 border-b border-white/5 text-white no-underline opacity-0 translate-y-4 touch-manipulation active:bg-white/5">
+      <span class="text-xs font-mono text-[#E63946] tracking-widest w-8">03</span>
+      <span class="font-['Space_Grotesk',sans-serif] text-2xl font-medium tracking-tight group-hover:text-[#E63946] transition-colors">News & Articles</span>
+    </a>
+    <a href="/index.html#docs" class="drawer-link group flex items-center gap-4 py-4 border-b border-white/5 text-white no-underline opacity-0 translate-y-4 touch-manipulation active:bg-white/5">
+      <span class="text-xs font-mono text-[#E63946] tracking-widest w-8">04</span>
+      <span class="font-['Space_Grotesk',sans-serif] text-2xl font-medium tracking-tight group-hover:text-[#E63946] transition-colors">Documentaries</span>
+    </a>
+    <a href="/index.html#events" class="drawer-link group flex items-center gap-4 py-4 border-b border-white/5 text-white no-underline opacity-0 translate-y-4 touch-manipulation active:bg-white/5">
+      <span class="text-xs font-mono text-[#E63946] tracking-widest w-8">05</span>
+      <span class="font-['Space_Grotesk',sans-serif] text-2xl font-medium tracking-tight group-hover:text-[#E63946] transition-colors">Events & Promos</span>
+    </a>
+  </div>
+  <div class="px-6 md:px-12 mt-6">
+    <button id="menu-close" class="w-full bg-[#E63946] hover:bg-[#c53030] active:bg-[#b02a35] text-white text-xs font-mono tracking-[0.15em] uppercase py-3.5 rounded-full touch-manipulation active:scale-[0.99] transition-colors" aria-label="Close menu">Close Menu</button>
+  </div>
+  <div class="mt-auto px-6 md:px-12 pb-8 opacity-0 drawer-footer">
+    <div class="border-t border-white/10 pt-6">
+      <span class="text-[10px] font-mono text-[#E63946] tracking-widest block mb-3">CONNECT</span>
+      <div class="flex gap-4">
+        <a href="#" class="text-xs text-gray-500 hover:text-white transition-colors">Instagram</a>
+        <a href="#" class="text-xs text-gray-500 hover:text-white transition-colors">Twitter / X</a>
+        <a href="#" class="text-xs text-gray-500 hover:text-white transition-colors">YouTube</a>
+      </div>
+      <p class="text-[10px] text-gray-600 mt-4 font-mono tracking-widest">ACCRA, GHANA</p>
+    </div>
+  </div>
+</div>
+
+<!-- SEARCH PAGE CONTENT -->
+<main class="pt-32 sm:pt-40 px-4 sm:px-6 md:px-20 max-w-[1400px] mx-auto pb-20">
+  <!-- Header -->
+  <div class="mb-12 sm:mb-16 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+    <div>
+      <span class="text-xs font-mono text-[#E63946] tracking-widest block mb-2">SEARCH</span>
+      <h1 class="font-['Space_Grotesk',sans-serif] text-3xl sm:text-5xl font-medium tracking-tight text-white">Search everything</h1>
+      <p id="search-stats" class="text-xs font-mono text-gray-500 mt-2">0 results</p>
+    </div>
+    <div class="flex items-end gap-2">
+      <label class="text-[10px] font-mono text-gray-400 tracking-widest uppercase block mb-1">Show</label>
+      <div class="flex gap-1">
+        <button type="button" class="type-chip active bg-white/10 border border-white/10" data-type="all">All</button>
+        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="articles">Articles</button>
+        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="videos">Videos</button>
+        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="documentaries">Documentaries</button>
+        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="events">Events</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search input (prominent on page) -->
+  <div class="relative mb-12 sm:mb-16 max-w-2xl">
+    <input id="search-input" type="search" placeholder="Type a word, title, tag or phrase you remember…" aria-label="Search stories" class="w-full bg-[#0A0A0A] border border-white/10 rounded-sm pl-10 pr-4 py-4 text-base sm:text-lg placeholder:text-gray-600 focus:border-[#E63946]/50 focus:outline-none transition-colors">
+    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"><iconify-icon icon="mdi:magnify" width="20" height="20"></iconify-icon></span>
+    <button id="search-clear" type="button" class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white opacity-0 group-focus-within:opacity-100 transition-opacity hidden" aria-label="Clear search" title="Clear search"><iconify-icon icon="mdi:close" width="18" height="18"></iconify-icon></button>
+    <div id="search-status" class="absolute right-4 top-full mt-1 text-[10px] font-mono text-gray-500 hidden"></div>
+  </div>
+
+  <!-- Recent searches -->
+  <div id="recent-searches" class="mb-12 sm:mb-16 hidden">
+    <div class="flex justify-between items-center mb-4">
+      <span class="text-[10px] font-mono text-[#E63946] tracking-widest uppercase">Recent searches</span>
+      <button id="recent-clear" type="button" class="text-[10px] font-mono text-[#E63946] hover:text-[#E63946]/60 underline decoration-[#E63946]/30" title="Clear recent searches">Clear</button>
+    </div>
+    <div id="recent-list" class="flex flex-wrap gap-2"></div>
+  </div>
+
+  <!-- Loading -->
+  <div id="search-loading" class="hidden py-20 text-center">
+    <div class="inline-block w-6 h-6 border-2 border-white/20 border-t-[#E63946] rounded-full animate-spin"></div>
+    <p class="text-xs font-mono text-gray-500 mt-3 tracking-widest">SEARCHING…</p>
+  </div>
+
+  <!-- Results grid -->
+  <div id="results-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8"></div>
+
+  <!-- Empty state -->
+  <div id="search-empty" class="hidden py-24 text-center">
+    <div class="w-16 h-16 bg-[#0A0A0A] border border-white/10 rounded-full flex items-center justify-center mx-auto mb-6">
+      <iconify-icon icon="mdi:magnify" width="32" height="32" class="text-gray-600"></iconify-icon>
+    </div>
+    <h2 class="font-['Space_Grotesk',sans-serif] text-2xl font-medium tracking-tight text-white mb-3">Nothing found</h2>
+    <p id="search-empty-msg" class="text-gray-400 text-sm sm:text-base max-w-lg mx-auto mb-8">Try different words, check spelling, or browse all stories below.</p>
+    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+      <a href="/index.html#news" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-5 py-3 rounded-sm touch-manipulation">Browse Articles</a>
+      <a href="/videos" class="bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-mono tracking-widest uppercase px-5 py-3 rounded-sm touch-manipulation">Browse Videos</a>
+    </div>
+  </div>
+
+  <!-- Error state -->
+  <div id="search-error" class="hidden py-20 text-center">
+    <p class="text-xs text-[#E63946] mb-4">Search failed. Try again.</p>
+    <button id="search-retry" type="button" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-5 py-3 rounded-sm touch-manipulation">Try Again</button>
+  </div>
+
+  <!-- Load more -->
+  <div id="load-more-wrap" class="hidden mt-12 text-center">
+    <button id="load-more" type="button" class="bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-mono tracking-widest uppercase px-6 py-3 rounded-sm touch-manipulation">Load more</button>
+  </div>
+</main>
+
+<footer class="border-t border-white/5 bg-[#0A0A0A] py-10 px-6 md:px-12 text-center">
+  <a href="/index.html" class="font-['Space_Grotesk',sans-serif] text-xl tracking-[0.25em] uppercase">MINIMSAAH</a>
+  <p class="text-xs text-gray-600 mt-2 font-mono tracking-widest">© 2026 MINIMSAAH — ACCRA, GHANA</p>
+</footer>
+
+<script>window.__API_BASE__ = window.__API_BASE__ || '';</script>
+<script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
+<script src="/assets/js/supabase-client.js"></script>
+<script src="/assets/js/lib.js"></script>
+<script src="/assets/js/search.js"></script>
+<script>
+// --- Search page wiring ---
+(function(){
+  var L = window.MinimsaahLib;
+  var S = window.MinimsaahSearch;
+  var esc = L.esc;
+  var fmt = L.fmtDate;
+
+  var input = document.getElementById('search-input');
+  var headerInput = document.getElementById('header-search');
+  var clearBtn = document.getElementById('search-clear');
+  var headerClearBtn = document.getElementById('header-search-clear');
+  var statusEl = document.getElementById('search-status');
+  var loadingEl = document.getElementById('search-loading');
+  var resultsGrid = document.getElementById('results-grid');
+  var emptyEl = document.getElementById('search-empty');
+  var emptyMsg = document.getElementById('search-empty-msg');
+  var errorEl = document.getElementById('search-error');
+  var retryBtn = document.getElementById('search-retry');
+  var statsEl = document.getElementById('search-stats');
+  var loadMoreWrap = document.getElementById('load-more-wrap');
+  var loadMoreBtn = document.getElementById('load-more');
+  var recentWrap = document.getElementById('recent-searches');
+  var recentList = document.getElementById('recent-list');
+  var recentClear = document.getElementById('recent-clear');
+  var typeChips = Array.prototype.slice.call(document.querySelectorAll('.type-chip'));
+
+  var sb = null;
+  var currentTerm = '';
+  var currentType = 'all';
+  var allResults = [];
+  var pageSize = 12;
+  var showing = 0;
+  var typingTimer = null;
+
+  function getSb(){
+    if (!sb && window.SupabaseDB && window.SupabaseDB.isEnabled()) {
+      sb = window.SupabaseDB.client();
+    }
+    return sb;
+  }
+
+  function setStatus(msg){
+    if (!statusEl) return;
+    statusEl.textContent = msg || '';
+    statusEl.classList.toggle('hidden', !msg);
+  }
+
+  function setLoading(on){
+    if (loadingEl) loadingEl.classList.toggle('hidden', !on);
+    setStatus(on ? 'Searching…' : '');
+  }
+
+  function renderRecent(){
+    if (!recentWrap || !recentList) return;
+    var recents = S.getRecentSearches();
+    recentWrap.classList.toggle('hidden', recents.length === 0);
+    recentList.innerHTML = '';
+    recents.forEach(function(term){
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'bg-white/5 border border-white/10 hover:border-white/30 text-xs font-mono tracking-widest text-gray-400 hover:text-white px-3 py-2 rounded-sm transition touch-manipulation';
+      chip.textContent = esc(term);
+      chip.addEventListener('click', function(){
+        setInputValue(term);
+        runSearch(term);
+      });
+      recentList.appendChild(chip);
+    });
+  }
+
+  recentClear && recentClear.addEventListener('click', function(){
+    S.clearRecentSearches();
+    renderRecent();
+  });
+
+  function setInputValue(val){
+    if (input) input.value = val;
+    if (headerInput) headerInput.value = val;
+    clearBtn && clearBtn.classList.toggle('hidden', !val);
+    headerClearBtn && headerClearBtn.classList.toggle('hidden', !val);
+  }
+
+  clearBtn && clearBtn.addEventListener('click', function(){
+    setInputValue('');
+    currentTerm = '';
+    resultsGrid.innerHTML = '';
+    resultsGrid.classList.remove('hidden');
+    emptyEl.classList.add('hidden');
+    errorEl.classList.add('hidden');
+    loadMoreWrap.classList.add('hidden');
+    statsEl && (statsEl.textContent = '0 results');
+    renderRecent();
+  });
+
+  headerClearBtn && headerClearBtn.addEventListener('click', function(){
+    setInputValue('');
+    currentTerm = '';
+    resultsGrid.innerHTML = '';
+    resultsGrid.classList.remove('hidden');
+    emptyEl.classList.add('hidden');
+    errorEl.classList.add('hidden');
+    loadMoreWrap.classList.add('hidden');
+    statsEl && (statsEl.textContent = '0 results');
+    renderRecent();
+  });
+
+  function debounce(fn, ms){
+    return function(){
+      var args = arguments;
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(function(){ fn.apply(null, args); }, ms);
+    };
+  }
+
+  function onInput(e){
+    var val = e.target.value.trim();
+    setInputValue(val);
+    currentTerm = val;
+    if (!val){
+      resultsGrid.innerHTML = '';
+      resultsGrid.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+      errorEl.classList.add('hidden');
+      loadMoreWrap.classList.add('hidden');
+      statsEl && (statsEl.textContent = '0 results');
+      renderRecent();
+      return;
+    }
+    runSearch(val);
+  }
+
+  input && input.addEventListener('input', debounce(onInput, 300));
+  headerInput && headerInput.addEventListener('input', debounce(function(e){
+    var val = e.target.value.trim();
+    setInputValue(val);
+    currentTerm = val;
+    if (!val) return;
+    runSearch(val);
+    // route to search page with results visible
+  }, 300));
+
+  // Submit on Enter
+  [input, headerInput].forEach(function(el){
+    if (!el) return;
+    el.addEventListener('keydown', function(e){
+      if (e.key === 'Enter'){
+        e.preventDefault();
+        var val = el.value.trim();
+        if (!val) return;
+        currentTerm = val;
+        runSearch(val);
+      }
+      if (e.key === 'Escape'){
+        el.value = '';
+        setInputValue('');
+        currentTerm = '';
+        resultsGrid.innerHTML = '';
+        resultsGrid.classList.remove('hidden');
+        emptyEl.classList.add('hidden');
+        errorEl.classList.add('hidden');
+        loadMoreWrap.classList.add('hidden');
+        statsEl && (statsEl.textContent = '0 results');
+        renderRecent();
+        el.blur();
+      }
+    });
+  });
+
+  // Type filter chips
+  typeChips.forEach(function(chip){
+    chip.addEventListener('click', function(){
+      typeChips.forEach(function(c){
+        c.classList.remove('bg-white/10','border-white/10');
+        c.classList.add('bg-white/5','border-white/5');
+      });
+      chip.classList.remove('bg-white/5','border-white/5');
+      chip.classList.add('bg-white/10','border-white/10');
+      currentType = chip.getAttribute('data-type') || 'all';
+      showing = 0;
+      renderResults(currentType);
+    });
+  });
+
+  retryBtn && retryBtn.addEventListener('click', function(){
+    if (currentTerm) runSearch(currentTerm);
+  });
+
+  loadMoreBtn && loadMoreBtn.addEventListener('click', function(){
+    showing = Math.min(showing + pageSize, allResults.length);
+    renderResults(currentType);
+  });
+
+  function resultCardHtml(res){
+    var dateText = res.date ? fmt(res.date) : '';
+    var durationText = res.duration ? Math.floor(res.duration/60) + ':' + String(res.duration%60).padStart(2,'0') : '';
+    var typeMeta = res.label;
+    if (durationText) typeMeta += ' • ' + durationText;
+    if (res.category) typeMeta += ' • ' + String(res.category).replace(/_/g,' ');
+    if (dateText) typeMeta += ' • ' + dateText;
+    var tagsHtml = (res.tags || []).slice(0,3).map(function(t){ return '<span class="text-[9px] font-mono tracking-widest border border-white/10 px-2 py-0.5 text-gray-500 uppercase">#'+esc(t)+'</span>'; }).join('');
+    var cover = res.cover || '';
+    var thumb = cover ? '<img src="'+esc(cover)+'" alt="'+esc(res.title)+'" class="w-full h-full object-cover grayscale group-hover/card:grayscale-0 group-hover/card:opacity-100 transition-all duration-700">' : '<div class="w-full h-full bg-[#0A0A0A] flex items-center justify-center"><iconify-icon icon="mdi:file-document" width="28" height="28" class="text-gray-600"></iconify-icon></div>';
+    return '<a href="'+esc(res.url)+'" class="group block relative overflow-hidden rounded-sm border border-white/5 bg-[#0A0A0A] touch-manipulation">'+
+      '<div class="aspect-[16/9] overflow-hidden bg-[#0A0A0A]">'+thumb+'</div>'+
+      '<div class="absolute inset-0 bg-gradient-to-t from-[#050505]/90 via-transparent to-transparent"></div>'+
+      '<div class="absolute inset-0 flex items-center justify-center z-10">'+
+        (res.type === 'video' || res.type === 'documentary' || res.videoUrl || res.embedUrl ? '<button type="button" aria-label="Play '+esc(res.title)+'" class="rounded-full w-12 h-12 bg-[#E63946]/90 flex items-center justify-center cursor-pointer"><svg class="w-5 h-5 text-white ml-1 pointer-events-none" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>' : '')+
+      '</div>'+
+      '<div class="absolute bottom-0 left-0 p-4 z-10">'+
+        '<span class="text-[9px] font-mono text-[#E63946] tracking-widest uppercase mb-1 block">'+esc(typeMeta)+'</span>'+
+        '<h3 class="font-[\'Space_Grotesk\',sans-serif] text-base sm:text-lg font-medium tracking-tight text-white mb-2 group-hover/text-[#E63946] transition-colors leading-snug line-clamp-2">'+esc(res.title)+'</h3>'+
+        '<p class="text-xs text-gray-400 mb-3 line-clamp-2">'+esc(res.excerpt)+'</p>'+
+        (tagsHtml ? '<div class="flex gap-1">'+tagsHtml+'</div>' : '')+
+      '</div>'+
+      '<div class="absolute bottom-0 left-0 w-0 h-[2px] bg-[#E63946] group-hover/card:w-full transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"></div>'+
+    '</a>';
+  }
+
+  function renderResults(filterType){
+    var list = filterType === 'all' ? allResults : allResults.filter(function(r){ return r.type === filterType; });
+    var slice = list.slice(0, showing);
+    resultsGrid.innerHTML = '';
+    if (slice.length === 0){
+      resultsGrid.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+      emptyMsg.textContent = filterType === 'all'
+        ? 'No stories match "'+esc(currentTerm)+'". Try different words.'
+        : 'No '+filterType+' match "'+esc(currentTerm)+'". Try another type.';
+      errorEl.classList.add('hidden');
+      loadMoreWrap.classList.add('hidden');
+      statsEl && (statsEl.textContent = list.length + ' result'+(list.length!==1?'s':''));
+      return;
+    }
+    resultsGrid.classList.remove('hidden');
+    emptyEl.classList.add('hidden');
+    errorEl.classList.add('hidden');
+    slice.forEach(function(res){
+      var div = document.createElement('div');
+      div.innerHTML = resultCardHtml(res);
+      resultsGrid.appendChild(div.firstElementChild);
+    });
+    var hasMore = showing < list.length;
+    loadMoreWrap.classList.toggle('hidden', !hasMore);
+    statsEl && (statsEl.textContent = list.length + ' result'+(list.length!==1?'s':''));
+  }
+
+  async function runSearch(term){
+    var clean = S.cleanSearchTerm(term);
+    if (!clean){
+      resultsGrid.innerHTML = '';
+      resultsGrid.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+      errorEl.classList.add('hidden');
+      loadMoreWrap.classList.add('hidden');
+      statsEl && (statsEl.textContent = '0 results');
+      renderRecent();
+      return;
+    }
+    setLoading(true);
+    resultsGrid.classList.add('hidden');
+    emptyEl.classList.add('hidden');
+    errorEl.classList.add('hidden');
+    loadMoreWrap.classList.add('hidden');
+    try {
+      var sbb = getSb();
+      if (!sbb){
+        throw new Error('Supabase not configured');
+      }
+      allResults = await S.searchAll(sbb, clean, 25);
+      showing = pageSize;
+      S.addRecentSearch(clean);
+      renderRecent();
+      renderResults(currentType);
+    } catch(e){
+      resultsGrid.innerHTML = '';
+      resultsGrid.classList.add('hidden');
+      emptyEl.classList.add('hidden');
+      errorEl.classList.remove('hidden');
+      loadMoreWrap.classList.add('hidden');
+      statsEl && (statsEl.textContent = '0 results');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Init
+  renderRecent();
+
+  // Support ?q= in URL to pre-fill search
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var q = params.get('q');
+    if (q){
+      setInputValue(q);
+      currentTerm = q;
+      runSearch(q);
+    }
+  } catch(e){}
+})();
+</script>
+</body></html>

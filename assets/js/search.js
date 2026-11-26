@@ -1,0 +1,176 @@
+﻿/**
+ * MINIMSAAH — search.js
+ * Multi-entity search across articles, videos, documentaries and events.
+ * Public (PUBLISHED only) reads through Supabase direct with the anon key.
+ * Recent searches kept in localStorage. Pure functions where possible.
+ * Follows the same conventions as lib.js: snake_case DB, camelCase JS,
+ * fixed error words, no raw database errors to the client.
+ */
+(function (global) {
+  var TABLES = ['articles', 'videos', 'documentaries', 'events'];
+
+  // Map table name to the text columns we search inside.
+  var TEXT_COLUMNS = {
+    articles: ['title', 'excerpt', 'body'],
+    videos: ['title', 'description'],
+    documentaries: ['title', 'description'],
+    events: ['title', 'description'],
+  };
+
+  // Type label shown on each result card.
+  var TYPE_LABEL = {
+    articles: 'Article',
+    videos: 'Video',
+    documentaries: 'Documentary',
+    events: 'Event',
+  };
+
+  // Escape Postgres ILIKE wildcards so a user typing % or _ does not
+  // accidentally run a pattern match. Backslash is the default escape
+  // character for ILIKE in Postgres.
+  function escapeLike(term) {
+    return String(term).replace(/[%_\\]/g, '\\$&');
+  }
+
+  // Clean a raw search term the same way cleanQuery does in lib.js:
+  // trim, lowercase, cap at 100 chars, strip database wildcards and code
+  // signs so the value is safe to interpolate into an ILIKE pattern.
+  function cleanSearchTerm(q) {
+    var v = (q === null || q === undefined) ? '' : String(q);
+    v = v.replace(/^\s+|\s+$/g, '').toLowerCase().slice(0, 100);
+    return v.replace(/[%_()<>"']/g, '');
+  }
+
+  // Build the PostgREST .or() filter string for one table.
+  // Example: title.ilike.%kotoko%,excerpt.ilike.%kotoko%,body.ilike.%kotoko%
+  function buildTextFilter(table, term) {
+    var cols = TEXT_COLUMNS[table] || ['title'];
+    var pattern = '%' + escapeLike(term) + '%';
+    return cols.map(function (c) { return c + '.ilike.' + pattern; }).join(',');
+  }
+
+  // Map a Supabase row to the common result shape used by the UI.
+  function toResult(row, table) {
+    var r = row || {};
+    var title = r.title || '';
+    var excerpt = r.excerpt || r.description || '';
+    var date = r.published_at || r.date || r.created_at || '';
+    var slug = r.slug || r.id || '';
+    var category = r.category || '';
+    var tags = Array.isArray(r.tags) ? r.tags : [];
+    var duration = r.duration || null;
+    var cover = r.cover_image || r.thumbnail || '';
+    var videoUrl = r.video_url || '';
+    var embedUrl = r.embed_url || '';
+    var type = table === 'articles' ? 'article'
+      : table === 'videos' ? 'video'
+      : table === 'documentaries' ? 'documentary'
+      : 'event';
+    var url = '/' + table + '.html?slug=' + encodeURIComponent(slug);
+    return {
+      id: r.id || '',
+      type: type,
+      label: TYPE_LABEL[table] || 'Story',
+      title: title,
+      excerpt: excerpt,
+      date: date,
+      slug: slug,
+      category: category,
+      tags: tags,
+      duration: duration,
+      cover: cover,
+      videoUrl: videoUrl,
+      embedUrl: embedUrl,
+      url: url,
+      // Relevance: 2 = title match, 1 = body/description match, 0.5 = tag match
+      score: 0,
+    };
+  }
+
+  // Score a result against the search term. Higher = more relevant.
+  function scoreResult(res, term) {
+    var s = 0;
+    var t = (term || '').toLowerCase();
+    var title = String(res.title || '').toLowerCase();
+    var body = String(res.excerpt || '').toLowerCase();
+    var tags = (res.tags || []).map(function (x) { return String(x).toLowerCase(); });
+    if (title.indexOf(t) !== -1) s += 2;
+    if (body.indexOf(t) !== -1) s += 1;
+    if (tags.some(function (tag) { return tag.indexOf(t) !== -1; })) s += 0.5;
+    res.score = s;
+    return res;
+  }
+
+  // Fetch published rows from one table matching the term.
+  async function fetchTable(sb, table, term, limit) {
+    var filter = buildTextFilter(table, term);
+    var q = sb.from(table).select('*').eq('status', 'PUBLISHED').or(filter);
+    q = q.order('published_at', { ascending: false });
+    if (limit) q = q.limit(limit);
+    var res = await q;
+    if (res.error) throw new Error(res.error.message);
+    return (res.data || []).map(function (row) { return toResult(row, table); });
+  }
+
+  // Search every enabled table in parallel, merge, score, sort.
+  async function searchAll(sb, term, limitPerTable) {
+    limitPerTable = limitPerTable || 25;
+    var tasks = TABLES.map(function (table) {
+      return fetchTable(sb, table, term, limitPerTable);
+    });
+    var resultsByTable = await Promise.all(tasks);
+    var merged = [];
+    resultsByTable.forEach(function (rows) {
+      rows.forEach(function (row) { merged.push(scoreResult(row, term)); });
+    });
+    // Sort: relevance first, then newest date.
+    merged.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      var da = a.date ? new Date(a.date).getTime() : 0;
+      var db = b.date ? new Date(b.date).getTime() : 0;
+      return db - da;
+    });
+    return merged;
+  }
+
+  // --- Recent searches (localStorage) ---
+  var STORAGE_KEY = 'ms_recent_searches';
+  var MAX_RECENT = 8;
+
+  function getRecentSearches() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function addRecentSearch(term) {
+    var t = cleanSearchTerm(term);
+    if (!t) return;
+    var arr = getRecentSearches();
+    var idx = arr.indexOf(t);
+    if (idx !== -1) arr.splice(idx, 1);
+    arr.unshift(t);
+    if (arr.length > MAX_RECENT) arr.pop();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function clearRecentSearches() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
+
+  global.MinimsaahSearch = {
+    TABLES: TABLES,
+    cleanSearchTerm: cleanSearchTerm,
+    buildTextFilter: buildTextFilter,
+    toResult: toResult,
+    scoreResult: scoreResult,
+    fetchTable: fetchTable,
+    searchAll: searchAll,
+    getRecentSearches: getRecentSearches,
+    addRecentSearch: addRecentSearch,
+    clearRecentSearches: clearRecentSearches,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

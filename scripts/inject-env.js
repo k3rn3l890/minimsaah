@@ -18,6 +18,7 @@ function needEnv() {
 
 const files = [
   'index.html',
+  'search.html',
   'article.html',
   'video.html',
   'documentary.html',
