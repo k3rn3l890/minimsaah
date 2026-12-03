@@ -42,13 +42,20 @@
   }
 
   // Build the PostgREST .or() filter string for one table.
-  // Example: (title.ilike.%kotoko%,excerpt.ilike.%kotoko%,body.ilike.%kotoko%)
-  // Parentheses are required by PostgREST for .or() to evaluate correctly.
+  // Example: title.ilike.%kotoko%,excerpt.ilike.%kotoko%,body.ilike.%kotoko%
+  // The Supabase client already wraps .or() values in parentheses; adding our
+  // own produces "((...))" which PostgREST rejects with PGRST100.
   function buildTextFilter(table, term) {
     var cols = TEXT_COLUMNS[table] || ['title'];
     var pattern = '%' + escapeLike(term) + '%';
     var parts = cols.map(function (c) { return c + '.ilike.' + pattern; });
-    return '(' + parts.join(',') + ')';
+    return parts.join(',');
+  }
+
+  // The column each table orders by when searching. 'events' has no
+  // 'published_at' column — it uses 'date'.
+  function orderColumn(table) {
+    return table === 'events' ? 'date' : 'published_at';
   }
 
   // Map a Supabase row to the common result shape used by the UI.
@@ -107,7 +114,7 @@
   async function fetchTable(sb, table, term, limit) {
     var filter = buildTextFilter(table, term);
     var q = sb.from(table).select('*').eq('status', 'PUBLISHED').or(filter);
-    q = q.order('published_at', { ascending: false });
+    q = q.order(orderColumn(table), { ascending: false });
     if (limit) q = q.limit(limit);
     var res = await q;
     if (res.error) throw new Error(res.error.message);
@@ -129,10 +136,19 @@
     });
     var resultsByTable = await Promise.allSettled(tasks);
     var merged = [];
+    var failures = 0;
     resultsByTable.forEach(function (result) {
       var data = result.value || { rows: [], error: null };
+      if (data.error) {
+        failures += 1;
+      }
       (data.rows || []).forEach(function (row) { merged.push(scoreResult(row, term)); });
     });
+    // If every table failed, something is wrong (config, network, schema) —
+    // throw so the page shows an error state instead of a false "Nothing found".
+    if (failures === TABLES.length && merged.length === 0){
+      throw new Error('All search tables failed');
+    }
     // Sort: relevance first, then newest date.
     merged.sort(function (a, b) {
       if (b.score !== a.score) return b.score - a.score;

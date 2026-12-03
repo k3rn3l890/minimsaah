@@ -428,6 +428,7 @@
   var pageSize = 12;
   var showing = 0;
   var typingTimer = null;
+  var requestId = 0;
 
   function getSb(){
     if (!sb && window.SupabaseDB && window.SupabaseDB.isEnabled()) {
@@ -606,11 +607,9 @@
     if (slice.length === 0){
       resultsGrid.classList.add('hidden');
       emptyEl.classList.remove('hidden');
-      var termSpan = document.getElementById('empty-term');
-      if (termSpan) termSpan.textContent = esc(currentTerm);
       emptyMsg.textContent = filterType === 'all'
-        ? 'No stories match “'+esc(currentTerm)+'”. Try different words.'
-        : 'No '+filterType+' match “'+esc(currentTerm)+'”. Try another type.';
+        ? 'No stories match “'+currentTerm+'”. Try different words.'
+        : 'No '+filterType+' match “'+currentTerm+'”. Try another type.';
       errorEl.classList.add('hidden');
       loadMoreWrap.classList.add('hidden');
       statsEl && (statsEl.textContent = list.length + ' result'+(list.length!==1?'s':''));
@@ -665,10 +664,18 @@
       }
       // Race the Supabase call against a 10s timeout so the spinner never
       // spins forever if the network hangs or the door is misconfigured.
+      var myRequest = ++requestId;
       var timeout = new Promise(function(_, rej){
         setTimeout(function(){ rej(new Error('Search timed out')); }, 10000);
       });
-      allResults = await Promise.race([S.searchAll(sbb, clean, 25), timeout]);
+      try {
+        allResults = await Promise.race([S.searchAll(sbb, clean, 25), timeout]);
+        // If a newer search started while this one was in flight, ignore the stale result.
+        if (myRequest !== requestId) return;
+      } catch(e) {
+        if (myRequest !== requestId) return;
+        throw e;
+      }
       showing = pageSize;
       S.addRecentSearch(clean);
       renderRecent();
@@ -679,6 +686,11 @@
       resultsGrid.classList.add('hidden');
       emptyEl.classList.add('hidden');
       errorEl.classList.remove('hidden');
+      // Restore default error copy in case a previous search changed it.
+      errorEl.querySelector('h2').textContent = 'Search didn\'t return results';
+      errorEl.querySelector('p').textContent = 'Try a different term or browse our stories below.';
+      var retryBtn = errorEl.querySelector('.btn-primary');
+      if (retryBtn) retryBtn.style.display = '';
       loadMoreWrap.classList.add('hidden');
       statsEl && (statsEl.textContent = '0 results');
     } finally {

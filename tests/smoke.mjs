@@ -49,10 +49,12 @@ function loadBrowserScript(relPath, stubs) {
 let Admin;
 let Embeds;
 let Lib;
+let Search;
 before(() => {
   Admin = loadBrowserScript('admin/js/admin.js', browserStubs()).Admin;
   Embeds = loadBrowserScript('assets/js/embeds.js', browserStubs()).MinimsaahEmbeds;
   Lib = loadBrowserScript('assets/js/lib.js', browserStubs()).MinimsaahLib;
+  Search = loadBrowserScript('assets/js/search.js', browserStubs()).MinimsaahSearch;
 });
 
 // ---- 1. sitemap helpers ----
@@ -255,6 +257,85 @@ describe('MinimsaahEmbeds', () => {
     assert.ok(f.attrs.title.length > 0);
     assert.equal(f.attrs.loading, 'lazy');
     assert.equal(E.createIframe('javascript:alert(1)', 'youtube'), null);
+  });
+});
+
+// ---- 9. search engine (Phase 4) ----
+describe('MinimsaahSearch', () => {
+  it('buildTextFilter produces no outer parentheses (Supabase wraps .or())', () => {
+    const articles = Search.buildTextFilter('articles', 'andre');
+    assert.ok(articles.startsWith('title.ilike.'), 'starts with column filter: ' + articles);
+    assert.ok(articles.endsWith('.ilike.%andre%'), 'ends with pattern: ' + articles);
+    assert.equal(articles.match(/\(/g)?.length ?? 0, 0, 'no opening parens');
+    assert.equal(articles.match(/\)/g)?.length ?? 0, 0, 'no closing parens');
+    assert.ok(articles.includes('excerpt.ilike.%andre%'), 'includes excerpt: ' + articles);
+    assert.ok(articles.includes('body.ilike.%andre%'), 'includes body: ' + articles);
+  });
+
+  it('buildTextFilter uses title + description for videos/documentaries/events', () => {
+    const v = Search.buildTextFilter('videos', 'x');
+    assert.ok(v.includes('title.ilike.%x%') && v.includes('description.ilike.%x%'), v);
+    assert.ok(!v.includes('body.'), 'no body for videos: ' + v);
+    const e = Search.buildTextFilter('events', 'x');
+    assert.ok(e.includes('title.ilike.%x%') && e.includes('description.ilike.%x%'), e);
+    assert.ok(!e.includes('body.'), 'no body for events: ' + e);
+  });
+
+  it('cleanSearchTerm escapes wildcard and code characters', () => {
+    assert.equal(Search.cleanSearchTerm(' andre '), 'andre');
+    assert.equal(Search.cleanSearchTerm('%andre%'), 'andre');
+    assert.equal(Search.cleanSearchTerm('a_b'), 'ab');
+    assert.equal(Search.cleanSearchTerm("x'\"<>()"), 'x');
+    assert.equal(Search.cleanSearchTerm(''), '');
+    assert.equal(Search.cleanSearchTerm(null), '');
+  });
+
+  it('toResult sets type and label per table', () => {
+    const a = Search.toResult({ title: 'T', slug: 's', id: '1' }, 'articles');
+    assert.equal(a.type, 'article');
+    assert.equal(a.label, 'Article');
+    assert.equal(a.url, '/articles.html?slug=s');
+    const v = Search.toResult({ title: 'V', slug: 's', id: '2' }, 'videos');
+    assert.equal(v.type, 'video');
+    assert.equal(v.label, 'Video');
+    assert.equal(v.url, '/videos.html?slug=s');
+    const ev = Search.toResult({ title: 'E', slug: 's', id: '3' }, 'events');
+    assert.equal(ev.type, 'event');
+    assert.equal(ev.label, 'Event');
+    assert.equal(ev.url, '/events.html?slug=s');
+  });
+
+  it('scoreResult: title match > body match > tag match', () => {
+    const tOnly = Search.scoreResult({ title: 'Andre Ayew', excerpt: 'football', tags: ['sport'] }, 'andre');
+    assert.equal(tOnly.score, 2);
+    const bOnly = Search.scoreResult({ title: 'Football News', excerpt: 'Andre Ayew plays', tags: ['sport'] }, 'andre');
+    assert.equal(bOnly.score, 1);
+    const tagOnly = Search.scoreResult({ title: 'Football News', excerpt: 'sports', tags: ['andre'] }, 'andre');
+    assert.equal(tagOnly.score, 0.5);
+    const none = Search.scoreResult({ title: 'Football', excerpt: 'sports', tags: ['sport'] }, 'andre');
+    assert.equal(none.score, 0);
+  });
+
+  it('fetchTable is exposed as a function', () => {
+    assert.equal(typeof Search.fetchTable, 'function');
+    assert.equal(typeof Search.searchAll, 'function');
+    assert.equal(typeof Search.addRecentSearch, 'function');
+    assert.equal(typeof Search.getRecentSearches, 'function');
+  });
+
+  it('recent searches persist in localStorage (max 8)', () => {
+    const store = {};
+    const stubs = browserStubs();
+    stubs.stubLocalStorage.getItem = (k) => (k in store ? store[k] : null);
+    stubs.stubLocalStorage.setItem = (k, v) => { store[k] = String(v); };
+    stubs.stubLocalStorage.removeItem = (k) => { delete store[k]; };
+    const S2 = loadBrowserScript('assets/js/search.js', stubs).MinimsaahSearch;
+    for (let i = 0; i < 10; i++) S2.addRecentSearch('term' + i);
+    const recents = S2.getRecentSearches();
+    assert.ok(recents.length <= 8, 'recents capped at 8, got ' + recents.length);
+    assert.equal(recents[0], 'term9', 'most recent first');
+    S2.clearRecentSearches();
+    assert.equal(S2.getRecentSearches().length, 0, 'cleared');
   });
 });
 
