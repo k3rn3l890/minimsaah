@@ -42,11 +42,13 @@
   }
 
   // Build the PostgREST .or() filter string for one table.
-  // Example: title.ilike.%kotoko%,excerpt.ilike.%kotoko%,body.ilike.%kotoko%
+  // Example: (title.ilike.%kotoko%,excerpt.ilike.%kotoko%,body.ilike.%kotoko%)
+  // Parentheses are required by PostgREST for .or() to evaluate correctly.
   function buildTextFilter(table, term) {
     var cols = TEXT_COLUMNS[table] || ['title'];
     var pattern = '%' + escapeLike(term) + '%';
-    return cols.map(function (c) { return c + '.ilike.' + pattern; }).join(',');
+    var parts = cols.map(function (c) { return c + '.ilike.' + pattern; });
+    return '(' + parts.join(',') + ')';
   }
 
   // Map a Supabase row to the common result shape used by the UI.

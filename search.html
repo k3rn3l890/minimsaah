@@ -28,6 +28,12 @@
 <style>
 *:focus-visible{outline:2px solid #E63946;outline-offset:2px;border-radius:4px}
 
+/* Hide native browser clear button on <input type="search"> (we use our own) */
+.search-input::-webkit-search-cancel-button {
+  display: none;
+  -webkit-appearance: none;
+}
+
 /* Premium search input */
 .search-input{
   width:100%;
@@ -349,9 +355,11 @@
 
   <!-- Empty state -->
   <div id="search-empty" class="empty-state hidden">
-    <div class="empty-icon"><iconify-icon icon="mdi:magnify"></iconify-icon></div>
+    <div class="empty-icon">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </div>
     <h2>Nothing found</h2>
-    <p id="search-empty-msg">Try different words, check spelling, or browse all stories below.</p>
+    <p id="search-empty-msg">No stories match “<span id="empty-term"></span>”. Try different words, check spelling, or browse below.</p>
     <div class="empty-actions">
       <a href="/index.html#news" class="btn-primary">Browse Articles</a>
       <a href="/videos" class="btn-ghost">Browse Videos</a>
@@ -360,11 +368,14 @@
 
   <!-- Error state -->
   <div id="search-error" class="error-state hidden">
-    <div class="error-icon"><iconify-icon icon="mdi:alert-circle"></iconify-icon></div>
+    <div class="error-icon">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-[#E63946]"><circle cx="12" cy="12" r="10"/><path d="m12 8-0.01 0.07 0.01 -0.07"/><path d="m12 16-0.01 0.07 0.01 -0.07"/></svg>
+    </div>
     <h2>Search didn't return results</h2>
-    <p>Try a different search term or browse our stories below.</p>
+    <p>We couldn't find anything matching your search. Try a different term or browse our stories below.</p>
     <div class="error-actions">
       <button id="search-retry" type="button" class="btn-primary">Try Again</button>
+      <a href="/index.html#news" class="btn-ghost">Browse Articles</a>
     </div>
   </div>
 
@@ -595,9 +606,11 @@
     if (slice.length === 0){
       resultsGrid.classList.add('hidden');
       emptyEl.classList.remove('hidden');
+      var termSpan = document.getElementById('empty-term');
+      if (termSpan) termSpan.textContent = esc(currentTerm);
       emptyMsg.textContent = filterType === 'all'
-        ? 'No stories match "'+esc(currentTerm)+'". Try different words.'
-        : 'No '+filterType+' match "'+esc(currentTerm)+'". Try another type.';
+        ? 'No stories match “'+esc(currentTerm)+'”. Try different words.'
+        : 'No '+filterType+' match “'+esc(currentTerm)+'”. Try another type.';
       errorEl.classList.add('hidden');
       loadMoreWrap.classList.add('hidden');
       statsEl && (statsEl.textContent = list.length + ' result'+(list.length!==1?'s':''));
@@ -640,7 +653,12 @@
       if (!sbb){
         throw new Error('Supabase not configured');
       }
-      allResults = await S.searchAll(sbb, clean, 25);
+      // Race the Supabase call against a 10s timeout so the spinner never
+      // spins forever if the network hangs or the door is misconfigured.
+      var timeout = new Promise(function(_, rej){
+        setTimeout(function(){ rej(new Error('Search timed out')); }, 10000);
+      });
+      allResults = await Promise.race([S.searchAll(sbb, clean, 25), timeout]);
       showing = pageSize;
       S.addRecentSearch(clean);
       renderRecent();
