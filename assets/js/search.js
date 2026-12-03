@@ -58,6 +58,31 @@
     return table === 'events' ? 'date' : 'published_at';
   }
 
+  // YouTube placeholder used in seed data — never treat it as a real thumbnail.
+  var DEMO_YOUTUBE_ID = 'dQw4w9WgXcQ';
+
+  // Extract an 11-char YouTube ID from a watch / embed / shorts / youtu.be URL.
+  function extractYouTubeId(url) {
+    if (!url) return null;
+    var m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/);
+    if (!m) m = url.match(/youtube\.com\/watch\?.*v=([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+
+  // Resolve a result's cover image. Stored cover_image / thumbnail wins.
+  // For playable rows without a stored image, derive a YouTube thumbnail from
+  // video_url / embed_url — but never the seed-data demo placeholder.
+  function resolveCover(row, table) {
+    var cover = row.cover_image || row.thumbnail || '';
+    if (cover) return cover;
+    var isPlayable = table === 'videos' || table === 'documentaries';
+    if (!isPlayable) return '';
+    var url = row.video_url || row.embed_url || '';
+    var id = extractYouTubeId(url);
+    if (!id || id === DEMO_YOUTUBE_ID) return '';
+    return 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg';
+  }
+
   // Map a Supabase row to the common result shape used by the UI.
   function toResult(row, table) {
     var r = row || {};
@@ -68,14 +93,18 @@
     var category = r.category || '';
     var tags = Array.isArray(r.tags) ? r.tags : [];
     var duration = r.duration || null;
-    var cover = r.cover_image || r.thumbnail || '';
+    var cover = resolveCover(r, table);
     var videoUrl = r.video_url || '';
     var embedUrl = r.embed_url || '';
     var type = table === 'articles' ? 'article'
       : table === 'videos' ? 'video'
       : table === 'documentaries' ? 'documentary'
       : 'event';
-    var url = '/' + table + '.html?slug=' + encodeURIComponent(slug);
+    var detail = table === 'articles' ? 'article'
+      : table === 'videos' ? 'video'
+      : table === 'documentaries' ? 'documentary'
+      : 'event';
+    var url = '/' + detail + '.html?slug=' + encodeURIComponent(slug);
     return {
       id: r.id || '',
       type: type,
@@ -198,5 +227,7 @@
     getRecentSearches: getRecentSearches,
     addRecentSearch: addRecentSearch,
     clearRecentSearches: clearRecentSearches,
+    extractYouTubeId: extractYouTubeId,
+    resolveCover: resolveCover,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

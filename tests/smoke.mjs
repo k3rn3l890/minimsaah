@@ -290,19 +290,57 @@ describe('MinimsaahSearch', () => {
     assert.equal(Search.cleanSearchTerm(null), '');
   });
 
-  it('toResult sets type and label per table', () => {
+  it('toResult sets type, label and detail-page URL per table', () => {
     const a = Search.toResult({ title: 'T', slug: 's', id: '1' }, 'articles');
     assert.equal(a.type, 'article');
     assert.equal(a.label, 'Article');
-    assert.equal(a.url, '/articles.html?slug=s');
+    assert.equal(a.url, '/article.html?slug=s');
     const v = Search.toResult({ title: 'V', slug: 's', id: '2' }, 'videos');
     assert.equal(v.type, 'video');
     assert.equal(v.label, 'Video');
-    assert.equal(v.url, '/videos.html?slug=s');
-    const ev = Search.toResult({ title: 'E', slug: 's', id: '3' }, 'events');
+    assert.equal(v.url, '/video.html?slug=s');
+    const d = Search.toResult({ title: 'D', slug: 's', id: '3' }, 'documentaries');
+    assert.equal(d.type, 'documentary');
+    assert.equal(d.label, 'Documentary');
+    assert.equal(d.url, '/documentary.html?slug=s');
+    const ev = Search.toResult({ title: 'E', slug: 's', id: '4' }, 'events');
     assert.equal(ev.type, 'event');
     assert.equal(ev.label, 'Event');
-    assert.equal(ev.url, '/events.html?slug=s');
+    assert.equal(ev.url, '/event.html?slug=s');
+  });
+
+  it('toResult preserves a stored cover image', () => {
+    const withCover = Search.toResult({ title: 'T', slug: 's', id: '1', cover_image: 'https://example.com/c.jpg' }, 'articles');
+    assert.equal(withCover.cover, 'https://example.com/c.jpg');
+    const withThumb = Search.toResult({ title: 'V', slug: 's', id: '2', thumbnail: 'https://example.com/t.jpg' }, 'videos');
+    assert.equal(withThumb.cover, 'https://example.com/t.jpg');
+  });
+
+  it('toResult derives a YouTube thumbnail when no cover is stored', () => {
+    const yt = Search.toResult({ title: 'V', slug: 's', id: '1', video_url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', embed_url: '' }, 'videos');
+    assert.ok(yt.cover.includes('img.youtube.com/vi/jNQXAC9IVRw/hqdefault.jpg'), yt.cover);
+  });
+
+  it('toResult rejects the seed-data demo YouTube placeholder', () => {
+    const demo = Search.toResult({ title: 'V', slug: 's', id: '1', video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', embed_url: 'https://www.youtube.com/embed/dQw4w9WgXcQ' }, 'videos');
+    assert.equal(demo.cover, '', 'demo placeholder must not become a thumbnail: ' + demo.cover);
+  });
+
+  it('toResult returns empty cover for non-playable rows without stored image', () => {
+    const art = Search.toResult({ title: 'A', slug: 's', id: '1' }, 'articles');
+    assert.equal(art.cover, '');
+    const evt = Search.toResult({ title: 'E', slug: 's', id: '2' }, 'events');
+    assert.equal(evt.cover, '');
+  });
+
+  it('extractYouTubeId parses watch, embed, shorts and youtu.be URLs', () => {
+    const E = Search.extractYouTubeId;
+    assert.equal(E('https://www.youtube.com/watch?v=abc123DEfgh'), 'abc123DEfgh');
+    assert.equal(E('https://youtu.be/abc123DEfgh'), 'abc123DEfgh');
+    assert.equal(E('https://www.youtube.com/embed/abc123DEfgh'), 'abc123DEfgh');
+    assert.equal(E('https://www.youtube.com/shorts/abc123DEfgh'), 'abc123DEfgh');
+    assert.equal(E('not a url'), null);
+    assert.equal(E(''), null);
   });
 
   it('scoreResult: title match > body match > tag match', () => {
