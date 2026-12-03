@@ -115,15 +115,23 @@
   }
 
   // Search every enabled table in parallel, merge, score, sort.
+  // Uses Promise.allSettled so one failing table never kills all results.
   async function searchAll(sb, term, limitPerTable) {
     limitPerTable = limitPerTable || 25;
     var tasks = TABLES.map(function (table) {
-      return fetchTable(sb, table, term, limitPerTable);
+      return fetchTable(sb, table, term, limitPerTable)
+        .then(function (rows) { return { table: table, rows: rows, error: null }; })
+        .catch(function (err) {
+          // Log per-table failure for debugging, but don't kill other tables.
+          try { console.warn('[MINIMSAAH search] table "' + table + '" failed:', err && err.message ? err.message : err); } catch (e) {}
+          return { table: table, rows: [], error: err };
+        });
     });
-    var resultsByTable = await Promise.all(tasks);
+    var resultsByTable = await Promise.allSettled(tasks);
     var merged = [];
-    resultsByTable.forEach(function (rows) {
-      rows.forEach(function (row) { merged.push(scoreResult(row, term)); });
+    resultsByTable.forEach(function (result) {
+      var data = result.value || { rows: [], error: null };
+      (data.rows || []).forEach(function (row) { merged.push(scoreResult(row, term)); });
     });
     // Sort: relevance first, then newest date.
     merged.sort(function (a, b) {

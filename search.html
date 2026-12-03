@@ -651,7 +651,17 @@
     try {
       var sbb = getSb();
       if (!sbb){
-        throw new Error('Supabase not configured');
+        // Supabase keys are not injected — clear, actionable message.
+        resultsGrid.innerHTML = '';
+        resultsGrid.classList.add('hidden');
+        emptyEl.classList.add('hidden');
+        errorEl.classList.remove('hidden');
+        errorEl.querySelector('h2').textContent = 'Search is not available';
+        errorEl.querySelector('p').textContent = 'The search backend is not configured on this site. Please contact the site administrator.';
+        errorEl.querySelector('.btn-primary').style.display = 'none';
+        loadMoreWrap.classList.add('hidden');
+        statsEl && (statsEl.textContent = '0 results');
+        return;
       }
       // Race the Supabase call against a 10s timeout so the spinner never
       // spins forever if the network hangs or the door is misconfigured.
@@ -664,6 +674,7 @@
       renderRecent();
       renderResults(currentType);
     } catch(e){
+      try { console.warn('[MINIMSAAH search] runSearch failed:', e && e.message ? e.message : e); } catch (_) {}
       resultsGrid.innerHTML = '';
       resultsGrid.classList.add('hidden');
       emptyEl.classList.add('hidden');
