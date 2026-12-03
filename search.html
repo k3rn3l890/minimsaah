@@ -27,8 +27,203 @@
 <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js" integrity="sha384-ZBvlAMcOinSpqbKp+h0PpJxrDWCO8veRjvEhIc+Wg2Um8ZUKrbyNtJChA7FhNtCF" crossorigin="anonymous"></script>
 <style>
 *:focus-visible{outline:2px solid #E63946;outline-offset:2px;border-radius:4px}
-.search-chip{display:inline-flex;items-center;gap:6px}
-.result-card{display:block}
+
+/* Premium search input */
+.search-input{
+  width:100%;
+  background:#0A0A0A;
+  border:1px solid rgba(255,255,255,0.10);
+  border-radius:12px;
+  padding:14px 16px 14px 48px;
+  font-size:1rem;
+  color:#fff;
+  transition:border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing:border-box;
+}
+.search-input::placeholder{color:rgba(255,255,255,0.45);}
+.search-input:focus{
+  border-color:#E63946;
+  outline:none;
+  box-shadow:0 0 0 4px rgba(230,57,70,0.15);
+}
+
+/* Type filter pills */
+.type-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:8px 16px;
+  border-radius:999px;
+  font-size:0.75rem;
+  font-weight:500;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+  border:1px solid rgba(255,255,255,0.10);
+  background:rgba(255,255,255,0.03);
+  color:rgba(255,255,255,0.60);
+  transition:all 0.2s ease;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.type-pill:hover{border-color:rgba(255,255,255,0.25);color:#fff;}
+.type-pill.active{
+  background:#E63946;
+  border-color:#E63946;
+  color:#fff;
+}
+
+/* Recent search chips */
+.recent-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 12px;
+  border-radius:8px;
+  font-size:0.75rem;
+  border:1px solid rgba(255,255,255,0.10);
+  background:rgba(255,255,255,0.03);
+  color:rgba(255,255,255,0.55);
+  transition:all 0.2s ease;
+  cursor:pointer;
+}
+.recent-chip:hover{border-color:rgba(255,255,255,0.25);color:#fff;background:rgba(255,255,255,0.06);}
+.recent-chip .recent-chip-remove{
+  width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;cursor:pointer;opacity:0.6;
+}
+.recent-chip .recent-chip-remove:hover{opacity:1;background:rgba(230,57,70,0.3);}
+
+/* Result cards */
+.result-card{
+  display:block;
+  text-decoration:none;
+  color:inherit;
+}
+.result-card article{
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  background:#0A0A0A;
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:14px;
+  overflow:hidden;
+  transition:all 0.3s ease;
+}
+.result-card article:hover{
+  border-color:rgba(255,255,255,0.20);
+  transform:translateY(-4px);
+  box-shadow:0 20px 40px -10px rgba(0,0,0,0.5);
+}
+.result-media{
+  position:relative;
+  width:100%;
+  height:200px;
+  overflow:hidden;
+  background:#050505;
+}
+.result-media img{
+  width:100%;height:100%;object-fit:cover;
+  transition:transform 0.5s ease;
+}
+.result-card article:hover .result-media img{
+  transform:scale(1.05);
+}
+.result-badge{
+  position:absolute;
+  top:12px;left:12px;
+  font-size:0.65rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;
+  padding:4px 8px;border-radius:4px;background:rgba(0,0,0,0.6);color:#fff;border:1px solid rgba(255,255,255,0.2);
+}
+.result-play{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.4);opacity:0;transition:opacity 0.2s ease;
+}
+.result-card article:hover .result-play{opacity:1;}
+.result-play button{
+  width:48px;height:48px;border-radius:50%;background:#E63946;border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 24px -6px rgba(230,57,70,0.4);
+}
+.result-play button:active{transform:scale(0.95);}
+.result-body{padding:16px;flex:1;display:flex;flex-direction:column;}
+.result-meta{
+  display:flex;align-items:center;gap:8px;font-size:0.65rem;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;color:rgba(255,255,255,0.45);margin-bottom:8px;
+}
+.result-title{
+  font-family:'Space Grotesk',sans-serif;
+  font-size:1rem;font-weight:500;color:#fff;margin:0 0 8px 0;line-height:1.4;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.result-card article:hover .result-title{color:#E63946;}
+.result-excerpt{
+  font-size:0.85rem;color:rgba(255,255,255,0.55);line-height:1.5;margin:0 0 12px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.result-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;}
+.result-tag{
+  font-size:0.65rem;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;
+  padding:4px 8px;border-radius:4px;border:1px solid rgba(255,255,255,0.10);color:rgba(255,255,255,0.45);background:transparent;
+}
+
+/* Empty / error states */
+.empty-state,.error-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:48px 24px;
+}
+.empty-icon,.error-icon{
+  width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);
+  display:flex;align-items:center;justify-content:center;margin-bottom:20px;color:rgba(255,255,255,0.35);
+}
+.empty-icon iconify-icon,.error-icon iconify-icon{width:32px;height:32px;}
+.empty-state h2,.error-state h2{
+  font-family:'Space Grotesk',sans-serif;font-size:1.5rem;font-weight:500;color:#fff;margin:0 0 10px 0;letter-spacing:-0.02em;
+}
+.empty-state p,.error-state p{
+  color:rgba(255,255,255,0.55);font-size:0.95rem;line-height:1.6;margin:0 0 24px 0;max-width:420px;
+}
+.empty-actions,.error-actions{
+  display:flex;gap:12px;flex-wrap:wrap;justify-content:center;
+}
+.btn-primary{
+  display:inline-flex;align-items:center;justify-content:center;
+  background:#E63946;color:#fff;border:none;border-radius:8px;padding:10px 20px;
+  font-size:0.85rem;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s ease;
+}
+.btn-primary:hover{background:#c53030;transform:translateY(-1px);}
+.btn-primary:active{transform:scale(0.98);}
+.btn-ghost{
+  display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.20);border-radius:8px;padding:10px 20px;
+  font-size:0.85rem;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s ease;
+}
+.btn-ghost:hover{border-color:rgba(255,255,255,0.40);background:rgba(255,255,255,0.03);}
+
+/* Load more */
+.load-more-wrap{text-align:center;margin-top:8px;}
+.btn-load-more{
+  display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;color:rgba(255,255,255,0.60);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:10px 24px;
+  font-size:0.85rem;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s ease;
+}
+.btn-load-more:hover{color:#fff;border-color:rgba(255,255,255,0.35);background:rgba(255,255,255,0.03);}
+
+/* Loading state */
+.loading-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;text-align:center;}
+.loading-spinner{
+  width:40px;height:40px;border:2px solid rgba(255,255,255,0.10);border-top-color:#E63946;border-radius:50%;
+  animation:spin 0.8s linear infinite;margin-bottom:16px;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-state p{color:rgba(255,255,255,0.55);font-size:0.85rem;letter-spacing:0.1em;text-transform:uppercase;margin:0;}
+
+/* Stats badge */
+.stats-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:0.75rem;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;
+  color:rgba(255,255,255,0.55);background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.10);
+  padding:6px 12px;border-radius:6px;
+}
+
+/* Mobile drawer search icon */
+@media (max-width: 767px){
+  #search-trigger{display:flex !important;}
+}
 </style>
 </head>
 <body class="bg-[#050505] text-white font-['Inter',sans-serif] m-0 overflow-x-hidden selection:bg-[#E63946] selection:text-white">
@@ -43,14 +238,10 @@
   <a href="/index.html" class="absolute left-1/2 -translate-x-1/2 md:static md:left-auto md:translate-x-0 md:flex-1 md:min-w-0 flex items-center">
     <img src="/assets/img/logo.png" alt="MINIMSAAH" width="3834" height="1093" class="h-10 sm:h-10 md:h-14 w-auto max-w-[200px] sm:max-w-[280px] md:max-w-none"><span class="sr-only">MINIMSAAH</span>
   </a>
-  <!-- Search bar in header: sits between centered logo and right-aligned nav links -->
-  <div class="hidden md:flex items-center gap-2 flex-1 max-w-xs">
-    <div class="relative w-full group">
-      <input id="header-search" type="search" placeholder="Search stories, videos, documentaries…" aria-label="Search" class="w-full bg-white/5 border border-white/10 rounded-sm pl-9 pr-4 py-2.5 text-sm placeholder:text-gray-600 focus:border-[#E63946]/50 focus:outline-none transition-colors">
-      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"><iconify-icon icon="mdi:magnify" width="16" height="16"></iconify-icon></span>
-      <button id="header-search-clear" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white opacity-0 group-focus-within:opacity-100 transition-opacity" aria-label="Clear search" title="Clear search"><iconify-icon icon="mdi:close" width="14" height="14"></iconify-icon></button>
-    </div>
-  </div>
+  <!-- Search icon button: focuses the search input on this page -->
+  <button id="search-trigger" type="button" class="hidden md:flex items-center justify-center w-10 h-10 rounded-full bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] hover:border-white/20 text-white transition-all active:scale-95 touch-manipulation" aria-label="Search" title="Search">
+    <iconify-icon icon="mdi:magnify" width="18" height="18"></iconify-icon>
+  </button>
   <div class="hidden md:flex gap-6 text-xs font-medium tracking-widest uppercase opacity-80 ml-auto">
     <a href="/index.html#about" class="hover:text-[#E63946]">About Me</a>
     <a href="/index.html#videos" class="hover:text-[#E63946]">Video Stories</a>
@@ -108,74 +299,78 @@
 </div>
 
 <!-- SEARCH PAGE CONTENT -->
-<main class="pt-32 sm:pt-40 px-4 sm:px-6 md:px-20 max-w-[1400px] mx-auto pb-20">
+<main class="pt-32 sm:pt-48 px-4 sm:px-6 md:px-20 max-w-[1400px] mx-auto pb-32">
   <!-- Header -->
-  <div class="mb-12 sm:mb-16 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+  <div class="mb-12 sm:mb-16 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-6">
     <div>
-      <span class="text-xs font-mono text-[#E63946] tracking-widest block mb-2">SEARCH</span>
-      <h1 class="font-['Space_Grotesk',sans-serif] text-3xl sm:text-5xl font-medium tracking-tight text-white">Search everything</h1>
-      <p id="search-stats" class="text-xs font-mono text-gray-500 mt-2">0 results</p>
+      <span class="text-xs font-mono text-[#E63946] tracking-widest block mb-3">SEARCH</span>
+      <h1 class="font-['Space_Grotesk',sans-serif] text-4xl sm:text-6xl font-medium tracking-tight text-white leading-tight">Search everything</h1>
+      <p id="search-stats" class="stats-badge hidden">0 results</p>
     </div>
-    <div class="flex items-end gap-2">
+    <div class="flex items-end gap-3">
       <label class="text-[10px] font-mono text-gray-400 tracking-widest uppercase block mb-1">Show</label>
-      <div class="flex gap-1">
-        <button type="button" class="type-chip active bg-white/10 border border-white/10" data-type="all">All</button>
-        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="articles">Articles</button>
-        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="videos">Videos</button>
-        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="documentaries">Documentaries</button>
-        <button type="button" class="type-chip bg-white/5 border border-white/5 hover:border-white/20" data-type="events">Events</button>
+      <div class="flex gap-2">
+        <button type="button" class="type-pill active" data-type="all">All</button>
+        <button type="button" class="type-pill" data-type="articles">Articles</button>
+        <button type="button" class="type-pill" data-type="videos">Videos</button>
+        <button type="button" class="type-pill" data-type="documentaries">Documentaries</button>
+        <button type="button" class="type-pill" data-type="events">Events</button>
       </div>
     </div>
   </div>
 
-  <!-- Search input (prominent on page) -->
-  <div class="relative mb-12 sm:mb-16 max-w-2xl">
-    <input id="search-input" type="search" placeholder="Type a word, title, tag or phrase you remember…" aria-label="Search stories" class="w-full bg-[#0A0A0A] border border-white/10 rounded-sm pl-10 pr-4 py-4 text-base sm:text-lg placeholder:text-gray-600 focus:border-[#E63946]/50 focus:outline-none transition-colors">
-    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"><iconify-icon icon="mdi:magnify" width="20" height="20"></iconify-icon></span>
-    <button id="search-clear" type="button" class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white opacity-0 group-focus-within:opacity-100 transition-opacity hidden" aria-label="Clear search" title="Clear search"><iconify-icon icon="mdi:close" width="18" height="18"></iconify-icon></button>
-    <div id="search-status" class="absolute right-4 top-full mt-1 text-[10px] font-mono text-gray-500 hidden"></div>
+  <!-- Search input -->
+  <div class="relative mb-16 sm:mb-20 max-w-3xl">
+    <div class="search-input-wrapper group relative">
+      <input id="search-input" type="search" placeholder="Type a word, title, tag or phrase you remember…" aria-label="Search stories" class="search-input">
+      <span class="absolute left-5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"><iconify-icon icon="mdi:magnify" width="20" height="20"></iconify-icon></span>
+      <button id="search-clear" type="button" class="absolute right-5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white opacity-0 group-focus-within:opacity-100 transition-opacity" aria-label="Clear search" title="Clear search"><iconify-icon icon="mdi:close" width="18" height="18"></iconify-icon></button>
+    </div>
+    <div id="search-status" class="mt-3 text-[10px] font-mono text-gray-500 hidden"></div>
   </div>
 
   <!-- Recent searches -->
-  <div id="recent-searches" class="mb-12 sm:mb-16 hidden">
-    <div class="flex justify-between items-center mb-4">
+  <div id="recent-searches" class="mb-16 sm:mb-20 hidden">
+    <div class="flex justify-between items-center mb-6">
       <span class="text-[10px] font-mono text-[#E63946] tracking-widest uppercase">Recent searches</span>
-      <button id="recent-clear" type="button" class="text-[10px] font-mono text-[#E63946] hover:text-[#E63946]/60 underline decoration-[#E63946]/30" title="Clear recent searches">Clear</button>
+      <button id="recent-clear" type="button" class="text-[10px] font-mono text-[#E63946] hover:text-[#E63946]/70 underline decoration-[#E63946]/30" title="Clear recent searches">Clear</button>
     </div>
-    <div id="recent-list" class="flex flex-wrap gap-2"></div>
+    <div id="recent-list" class="flex flex-wrap gap-3"></div>
   </div>
 
   <!-- Loading -->
-  <div id="search-loading" class="hidden py-20 text-center">
-    <div class="inline-block w-6 h-6 border-2 border-white/20 border-t-[#E63946] rounded-full animate-spin"></div>
-    <p class="text-xs font-mono text-gray-500 mt-3 tracking-widest">SEARCHING…</p>
+  <div id="search-loading" class="loading-state hidden">
+    <div class="loading-spinner"></div>
+    <p>Searching</p>
   </div>
 
   <!-- Results grid -->
-  <div id="results-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8"></div>
+  <div id="results-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-8"></div>
 
   <!-- Empty state -->
-  <div id="search-empty" class="hidden py-24 text-center">
-    <div class="w-16 h-16 bg-[#0A0A0A] border border-white/10 rounded-full flex items-center justify-center mx-auto mb-6">
-      <iconify-icon icon="mdi:magnify" width="32" height="32" class="text-gray-600"></iconify-icon>
-    </div>
-    <h2 class="font-['Space_Grotesk',sans-serif] text-2xl font-medium tracking-tight text-white mb-3">Nothing found</h2>
-    <p id="search-empty-msg" class="text-gray-400 text-sm sm:text-base max-w-lg mx-auto mb-8">Try different words, check spelling, or browse all stories below.</p>
-    <div class="flex flex-col sm:flex-row gap-3 justify-center">
-      <a href="/index.html#news" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-5 py-3 rounded-sm touch-manipulation">Browse Articles</a>
-      <a href="/videos" class="bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-mono tracking-widest uppercase px-5 py-3 rounded-sm touch-manipulation">Browse Videos</a>
+  <div id="search-empty" class="empty-state hidden">
+    <div class="empty-icon"><iconify-icon icon="mdi:magnify"></iconify-icon></div>
+    <h2>Nothing found</h2>
+    <p id="search-empty-msg">Try different words, check spelling, or browse all stories below.</p>
+    <div class="empty-actions">
+      <a href="/index.html#news" class="btn-primary">Browse Articles</a>
+      <a href="/videos" class="btn-ghost">Browse Videos</a>
     </div>
   </div>
 
   <!-- Error state -->
-  <div id="search-error" class="hidden py-20 text-center">
-    <p class="text-xs text-[#E63946] mb-4">Search failed. Try again.</p>
-    <button id="search-retry" type="button" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-5 py-3 rounded-sm touch-manipulation">Try Again</button>
+  <div id="search-error" class="error-state hidden">
+    <div class="error-icon"><iconify-icon icon="mdi:alert-circle"></iconify-icon></div>
+    <h2>Search didn't return results</h2>
+    <p>Try a different search term or browse our stories below.</p>
+    <div class="error-actions">
+      <button id="search-retry" type="button" class="btn-primary">Try Again</button>
+    </div>
   </div>
 
   <!-- Load more -->
-  <div id="load-more-wrap" class="hidden mt-12 text-center">
-    <button id="load-more" type="button" class="bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-mono tracking-widest uppercase px-6 py-3 rounded-sm touch-manipulation">Load more</button>
+  <div id="load-more-wrap" class="load-more-wrap hidden">
+    <button id="load-more" type="button" class="btn-load-more">Load more</button>
   </div>
 </main>
 
@@ -199,9 +394,7 @@
   var fmt = L.fmtDate;
 
   var input = document.getElementById('search-input');
-  var headerInput = document.getElementById('header-search');
   var clearBtn = document.getElementById('search-clear');
-  var headerClearBtn = document.getElementById('header-search-clear');
   var statusEl = document.getElementById('search-status');
   var loadingEl = document.getElementById('search-loading');
   var resultsGrid = document.getElementById('results-grid');
@@ -215,7 +408,7 @@
   var recentWrap = document.getElementById('recent-searches');
   var recentList = document.getElementById('recent-list');
   var recentClear = document.getElementById('recent-clear');
-  var typeChips = Array.prototype.slice.call(document.querySelectorAll('.type-chip'));
+  var typeChips = Array.prototype.slice.call(document.querySelectorAll('.type-pill'));
 
   var sb = null;
   var currentTerm = '';
@@ -251,7 +444,7 @@
     recents.forEach(function(term){
       var chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'bg-white/5 border border-white/10 hover:border-white/30 text-xs font-mono tracking-widest text-gray-400 hover:text-white px-3 py-2 rounded-sm transition touch-manipulation';
+      chip.className = 'recent-chip';
       chip.textContent = esc(term);
       chip.addEventListener('click', function(){
         setInputValue(term);
@@ -268,9 +461,7 @@
 
   function setInputValue(val){
     if (input) input.value = val;
-    if (headerInput) headerInput.value = val;
     clearBtn && clearBtn.classList.toggle('hidden', !val);
-    headerClearBtn && headerClearBtn.classList.toggle('hidden', !val);
   }
 
   clearBtn && clearBtn.addEventListener('click', function(){
@@ -285,17 +476,13 @@
     renderRecent();
   });
 
-  headerClearBtn && headerClearBtn.addEventListener('click', function(){
-    setInputValue('');
-    currentTerm = '';
-    resultsGrid.innerHTML = '';
-    resultsGrid.classList.remove('hidden');
-    emptyEl.classList.add('hidden');
-    errorEl.classList.add('hidden');
-    loadMoreWrap.classList.add('hidden');
-    statsEl && (statsEl.textContent = '0 results');
-    renderRecent();
-  });
+  // Search icon: focus the search input on this page
+  var searchTrigger = document.getElementById('search-trigger');
+  if (searchTrigger) {
+    searchTrigger.addEventListener('click', function(){
+      input.focus();
+    });
+  }
 
   function debounce(fn, ms){
     return function(){
@@ -323,17 +510,9 @@
   }
 
   input && input.addEventListener('input', debounce(onInput, 300));
-  headerInput && headerInput.addEventListener('input', debounce(function(e){
-    var val = e.target.value.trim();
-    setInputValue(val);
-    currentTerm = val;
-    if (!val) return;
-    runSearch(val);
-    // route to search page with results visible
-  }, 300));
 
   // Submit on Enter
-  [input, headerInput].forEach(function(el){
+  [input].forEach(function(el){
     if (!el) return;
     el.addEventListener('keydown', function(e){
       if (e.key === 'Enter'){
@@ -359,15 +538,13 @@
     });
   });
 
-  // Type filter chips
+  // Type filter pills
   typeChips.forEach(function(chip){
     chip.addEventListener('click', function(){
       typeChips.forEach(function(c){
-        c.classList.remove('bg-white/10','border-white/10');
-        c.classList.add('bg-white/5','border-white/5');
+        c.classList.remove('active');
       });
-      chip.classList.remove('bg-white/5','border-white/5');
-      chip.classList.add('bg-white/10','border-white/10');
+      chip.classList.add('active');
       currentType = chip.getAttribute('data-type') || 'all';
       showing = 0;
       renderResults(currentType);
@@ -390,23 +567,25 @@
     if (durationText) typeMeta += ' • ' + durationText;
     if (res.category) typeMeta += ' • ' + String(res.category).replace(/_/g,' ');
     if (dateText) typeMeta += ' • ' + dateText;
-    var tagsHtml = (res.tags || []).slice(0,3).map(function(t){ return '<span class="text-[9px] font-mono tracking-widest border border-white/10 px-2 py-0.5 text-gray-500 uppercase">#'+esc(t)+'</span>'; }).join('');
+    var tagsHtml = (res.tags || []).slice(0,3).map(function(t){ return '<span class="result-tag">#'+esc(t)+'</span>'; }).join('');
     var cover = res.cover || '';
-    var thumb = cover ? '<img src="'+esc(cover)+'" alt="'+esc(res.title)+'" class="w-full h-full object-cover grayscale group-hover/card:grayscale-0 group-hover/card:opacity-100 transition-all duration-700">' : '<div class="w-full h-full bg-[#0A0A0A] flex items-center justify-center"><iconify-icon icon="mdi:file-document" width="28" height="28" class="text-gray-600"></iconify-icon></div>';
-    return '<a href="'+esc(res.url)+'" class="group block relative overflow-hidden rounded-sm border border-white/5 bg-[#0A0A0A] touch-manipulation">'+
-      '<div class="aspect-[16/9] overflow-hidden bg-[#0A0A0A]">'+thumb+'</div>'+
-      '<div class="absolute inset-0 bg-gradient-to-t from-[#050505]/90 via-transparent to-transparent"></div>'+
-      '<div class="absolute inset-0 flex items-center justify-center z-10">'+
-        (res.type === 'video' || res.type === 'documentary' || res.videoUrl || res.embedUrl ? '<button type="button" aria-label="Play '+esc(res.title)+'" class="rounded-full w-12 h-12 bg-[#E63946]/90 flex items-center justify-center cursor-pointer"><svg class="w-5 h-5 text-white ml-1 pointer-events-none" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>' : '')+
+    var thumb = cover ? '<img src="'+esc(cover)+'" alt="'+esc(res.title)+'">' : '<div class="w-full h-full bg-[#0A0A0A] flex items-center justify-center"><iconify-icon icon="mdi:file-document" width="24" height="24" class="text-gray-600"></iconify-icon></div>';
+    var isPlayable = (res.type === 'video' || res.type === 'documentary' || res.videoUrl || res.embedUrl);
+    return '<a href="'+esc(res.url)+'" class="result-card touch-manipulation">'+
+      '<article>'+
+      '<div class="result-media">'+
+      thumb+
+      '<span class="result-badge">'+esc(res.label)+'</span>'+
+      (isPlayable ? '<div class="result-play"><button type="button" aria-label="Play '+esc(res.title)+'" class=""><svg class="w-6 h-6 text-white ml-1 pointer-events-none" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></div>' : '')+
       '</div>'+
-      '<div class="absolute bottom-0 left-0 p-4 z-10">'+
-        '<span class="text-[9px] font-mono text-[#E63946] tracking-widest uppercase mb-1 block">'+esc(typeMeta)+'</span>'+
-        '<h3 class="font-[\'Space_Grotesk\',sans-serif] text-base sm:text-lg font-medium tracking-tight text-white mb-2 group-hover/text-[#E63946] transition-colors leading-snug line-clamp-2">'+esc(res.title)+'</h3>'+
-        '<p class="text-xs text-gray-400 mb-3 line-clamp-2">'+esc(res.excerpt)+'</p>'+
-        (tagsHtml ? '<div class="flex gap-1">'+tagsHtml+'</div>' : '')+
+      '<div class="result-body">'+
+      '<div class="result-meta">'+esc(typeMeta)+'</div>'+
+      '<h3 class="result-title">'+esc(res.title)+'</h3>'+
+      '<p class="result-excerpt">'+esc(res.excerpt)+'</p>'+
+      (tagsHtml ? '<div class="result-tags">'+tagsHtml+'</div>' : '')+
       '</div>'+
-      '<div class="absolute bottom-0 left-0 w-0 h-[2px] bg-[#E63946] group-hover/card:w-full transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"></div>'+
-    '</a>';
+      '</article>'+
+      '</a>';
   }
 
   function renderResults(filterType){
@@ -422,6 +601,7 @@
       errorEl.classList.add('hidden');
       loadMoreWrap.classList.add('hidden');
       statsEl && (statsEl.textContent = list.length + ' result'+(list.length!==1?'s':''));
+      statsEl.classList.remove('hidden');
       return;
     }
     resultsGrid.classList.remove('hidden');
@@ -435,6 +615,7 @@
     var hasMore = showing < list.length;
     loadMoreWrap.classList.toggle('hidden', !hasMore);
     statsEl && (statsEl.textContent = list.length + ' result'+(list.length!==1?'s':''));
+    statsEl.classList.remove('hidden');
   }
 
   async function runSearch(term){
