@@ -339,6 +339,44 @@ describe('MinimsaahSearch', () => {
   });
 });
 
+// ---- 10. search page UI guards ----
+describe('search.html UI', () => {
+  const searchHtml = fs.readFileSync(path.join(ROOT, 'search.html'), 'utf8');
+
+  it('state panels can be hidden (two-class .hidden beats Tailwind)', () => {
+    assert.ok(searchHtml.includes('.loading-state.hidden,'), 'loading-state hidden rule');
+    assert.ok(searchHtml.includes('.empty-state.hidden,'), 'empty-state hidden rule');
+    assert.ok(searchHtml.includes('.error-state.hidden,'), 'error-state hidden rule');
+    assert.ok(searchHtml.includes('.stats-badge.hidden'), 'stats-badge hidden rule');
+  });
+
+  it('type filter resets to pageSize, not zero results', () => {
+    assert.ok(searchHtml.includes('showing = pageSize;'), 'filter sets showing = pageSize');
+  });
+
+  it('spinner only turned off by latest in-flight request', () => {
+    assert.ok(searchHtml.includes('if (myRequest === requestId) setLoading(false);'), 'finally guards setLoading');
+  });
+
+  it('recent searches skip short terms when saving', () => {
+    assert.ok(searchHtml.includes('if (clean.length >= 2) S.addRecentSearch(clean);'), 'length guard on save');
+  });
+
+  it('recent chips skip short terms when rendering', () => {
+    assert.ok(searchHtml.includes('if (term.length < 2) return;'), 'length guard on render');
+  });
+
+  it('empty-state default copy never shows an empty quoted term', () => {
+    assert.ok(!searchHtml.includes('<span id="empty-term"></span>'), 'no dead empty-term span');
+    assert.ok(searchHtml.includes('Try different words, check spelling, or browse below.'), 'sensible default copy');
+  });
+
+  it('no header-search or type-chip leftovers in search.html', () => {
+    assert.ok(!searchHtml.includes('header-search'), 'no header-search reference');
+    assert.ok(!searchHtml.includes('type-chip'), 'no type-chip class reference');
+  });
+});
+
 // ---- 8. shared page library (Phase 4) ----
 describe('MinimsaahLib', () => {
   it('esc matches the per-page original', () => {

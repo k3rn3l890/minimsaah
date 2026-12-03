@@ -230,6 +230,15 @@
 @media (max-width: 767px){
   #search-trigger{display:flex !important;}
 }
+
+/* State panels: two-class selectors beat Tailwind's single-class .hidden so
+   .loading-state.hidden etc. actually hide the element. */
+.loading-state.hidden,
+.empty-state.hidden,
+.error-state.hidden,
+.stats-badge.hidden {
+  display: none;
+}
 </style>
 </head>
 <body class="bg-[#050505] text-white font-['Inter',sans-serif] m-0 overflow-x-hidden selection:bg-[#E63946] selection:text-white">
@@ -359,7 +368,7 @@
       <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     </div>
     <h2>Nothing found</h2>
-    <p id="search-empty-msg">No stories match “<span id="empty-term"></span>”. Try different words, check spelling, or browse below.</p>
+    <p id="search-empty-msg">Try different words, check spelling, or browse below.</p>
     <div class="empty-actions">
       <a href="/index.html#news" class="btn-primary">Browse Articles</a>
       <a href="/videos" class="btn-ghost">Browse Videos</a>
@@ -454,6 +463,7 @@
     recentWrap.classList.toggle('hidden', recents.length === 0);
     recentList.innerHTML = '';
     recents.forEach(function(term){
+      if (term.length < 2) return;
       var chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'recent-chip';
@@ -558,7 +568,7 @@
       });
       chip.classList.add('active');
       currentType = chip.getAttribute('data-type') || 'all';
-      showing = 0;
+      showing = pageSize;
       renderResults(currentType);
     });
   });
@@ -651,6 +661,7 @@
       var sbb = getSb();
       if (!sbb){
         // Supabase keys are not injected — clear, actionable message.
+        setLoading(false);
         resultsGrid.innerHTML = '';
         resultsGrid.classList.add('hidden');
         emptyEl.classList.add('hidden');
@@ -677,11 +688,12 @@
         throw e;
       }
       showing = pageSize;
-      S.addRecentSearch(clean);
+      if (clean.length >= 2) S.addRecentSearch(clean);
       renderRecent();
       renderResults(currentType);
     } catch(e){
       try { console.warn('[MINIMSAAH search] runSearch failed:', e && e.message ? e.message : e); } catch (_) {}
+      if (myRequest !== requestId) return;
       resultsGrid.innerHTML = '';
       resultsGrid.classList.add('hidden');
       emptyEl.classList.add('hidden');
@@ -694,7 +706,9 @@
       loadMoreWrap.classList.add('hidden');
       statsEl && (statsEl.textContent = '0 results');
     } finally {
-      setLoading(false);
+      // Only the latest in-flight request may turn the spinner off, so a
+      // stale slower request can't hide it while a fresher search runs.
+      if (myRequest === requestId) setLoading(false);
     }
   }
 
