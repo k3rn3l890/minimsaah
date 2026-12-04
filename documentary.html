@@ -69,7 +69,7 @@
   <a href="/index.html" class="font-['Space_Grotesk',sans-serif] text-xl tracking-[0.25em] uppercase">MINIMSAAH</a>
   <p class="text-xs text-gray-600 mt-2 font-mono">© 2026 MINIMSAAH</p>
 </footer>
-<script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/embeds.js"></script>  <script src="/assets/js/contact.js"></script>
+<script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/media.js"></script><script src="/assets/js/embeds.js"></script>  <script src="/assets/js/contact.js"></script>
 <script src="/assets/js/watch.js"></script>
 <script src="/assets/js/supabase-client.js"></script>
 <script src="/assets/js/lib.js"></script>
@@ -100,11 +100,7 @@
       document.getElementById('bc-title').textContent=d.title;
       document.getElementById('title').textContent=d.title;
       document.getElementById('desc').textContent=d.description||'';
-      if(d.coverImage){ document.getElementById('thumb').src=d.coverImage; document.getElementById('thumb').alt=d.title||'Documentary'; }
-      else if(d.thumbnail){ document.getElementById('thumb').src=d.thumbnail; document.getElementById('thumb').alt=d.title||'Documentary'; }
-      if(!d.coverImage && !d.thumbnail && d.videoUrl && window.MinimsaahEmbeds){
-        var t=window.MinimsaahEmbeds.thumbnailUrl(d); if(t){ document.getElementById('thumb').src=t; document.getElementById('thumb').alt=d.title||'Documentary'; }
-      }
+      L.setCover(document.getElementById('thumb'), d, 'documentary', d.title||'Documentary');
       L.setPageState('content');
       // chapters
       if(d.chapters && Array.isArray(d.chapters) && d.chapters.length){

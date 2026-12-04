@@ -96,8 +96,16 @@
   }
 
   function thumbForVideo(v) {
+    if (window.MinimsaahMedia) return window.MinimsaahMedia.coverFor(v, 'video');
     if (window.MinimsaahEmbeds) return window.MinimsaahEmbeds.thumbnailUrl(v);
     return v.thumbnail || v.coverImage || '';
+  }
+
+  // Real cover when one exists, branded fallback otherwise. Keeps home cards
+  // honest when a story has no photo instead of leaving a stale demo image.
+  function coverFor(row, type) {
+    if (window.MinimsaahMedia) return window.MinimsaahMedia.coverFor(row, type);
+    return (row && (row.coverImage || row.thumbnail)) || '';
   }
 
   // ─── Live zones: shimmer until truth, never demo ────────────────
@@ -197,6 +205,16 @@
     } catch (e) {}
   }
 
+  // Same fade, plus a one-time branded swap if the stored photo 404s.
+  function setLiveCover(img, row, type, alt) {
+    var src = coverFor(row, type);
+    if (!img || !src) return;
+    setLiveImg(img, src, alt);
+    try {
+      if (window.MinimsaahMedia) window.MinimsaahMedia.applyFallback(img, type);
+    } catch (e) {}
+  }
+
   // ─── Hydrate Hero (featured article) ─────────────────────────────
   function applyHero(data) {
     var a = data.items[0];
@@ -231,7 +249,7 @@
       heroMeta.innerHTML = '<span class="text-xs font-mono text-gray-400">By <span class="text-white">' + escapeHtml((a.author && (a.author.firstName + ' ' + a.author.lastName)) || 'MINIMSAAH') + '</span></span><span class="w-1 h-1 rounded-full bg-[#E63946]"></span><span class="text-xs font-mono text-gray-500">' + escapeHtml(readingTimeLabel(a.readingTime)) + '</span>';
     }
     if (heroCta) heroCta.href = '/article.html?slug=' + encodeURIComponent(a.slug);
-    if (heroImg && a.coverImage) setLiveImg(heroImg, a.coverImage, a.title);
+    if (heroImg) setLiveCover(heroImg, a, 'article', a.title);
     // Secondary story (same hydrate pattern as side cards). Honest empty
     // state: hide the block when there is no second story instead of
     // leaving a placeholder that links nowhere.
@@ -239,7 +257,7 @@
     var second = data.items[1];
     if (sec && second) {
       var secImg = sec.querySelector('img');
-      if (secImg && second.coverImage) setLiveImg(secImg, second.coverImage, second.title);
+      if (secImg) setLiveCover(secImg, second, 'article', second.title);
       var secCat = sec.querySelector('span');
       if (secCat) secCat.textContent = (second.category || 'Feature').replace(/_/g, ' ').toUpperCase();
       var secTitle = sec.querySelector('h3');
@@ -289,7 +307,7 @@
       var large = grid.children[0];
       if (large && featured) {
         var img = large.querySelector('img');
-        if (img && featured.coverImage) setLiveImg(img, featured.coverImage, featured.title);
+        if (img) setLiveCover(img, featured, 'article', featured.title);
         var h3 = large.querySelector('h3');
         if (h3) { h3.textContent = featured.title; large.style.cursor = 'pointer'; }
         var p = large.querySelector('p.text-gray-400');
@@ -305,7 +323,7 @@
           var card = cards[i];
           if (!card) return;
           var img = card.querySelector('img');
-          if (img && art.coverImage) setLiveImg(img, art.coverImage, art.title);
+          if (img) setLiveCover(img, art, 'article', art.title);
           var h4 = card.querySelector('h4');
           if (h4) h4.textContent = art.title;
           var cat = card.querySelector('span.text-\\[10px\\]');
@@ -351,10 +369,7 @@
           try { slug = encodeURIComponent(String(v.slug || v.id || '')); } catch (e) { slug = ''; }
           if (!slug) return;
           var img = card.querySelector('img');
-          if (img) {
-            var t = thumbForVideo(v);
-            if (t) setLiveImg(img, t, v.title);
-          }
+          if (img) setLiveCover(img, v, 'video', v.title);
           var label = card.querySelector('span.text-\\[10px\\]');
           if (label) {
             var durTxt = '';
@@ -435,10 +450,7 @@
         var card = cards[i];
         if (!card) return;
         var img = card.querySelector('img');
-        if (img) {
-          var src = d.coverImage || d.thumbnail || thumbForVideo(d);
-          if (src) setLiveImg(img, src, d.title);
-        }
+        if (img) setLiveCover(img, d, 'documentary', d.title);
         var h3 = card.querySelector('h3');
         if (h3) h3.textContent = d.title;
         var meta = card.querySelector('span.text-\\[10px\\]');
@@ -505,7 +517,7 @@
         var card = cards[i];
         if (!card) return;
         var img = card.querySelector('img');
-        if (img && art.coverImage) setLiveImg(img, art.coverImage, art.title);
+        if (img) setLiveCover(img, art, 'article', art.title);
         var h3 = card.querySelector('h3');
         if (h3) h3.textContent = art.title;
         var cat = card.querySelector('span.text-\\[10px\\]');

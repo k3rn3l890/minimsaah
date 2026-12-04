@@ -76,6 +76,7 @@
     <p id="ok" class="hidden text-xs text-green-400 bg-green-900/20 border border-green-800 rounded-sm px-3 py-2"></p>
   </form>
 </main>
+<script src="/assets/js/media.js"></script>
 <script src="/assets/js/embeds.js"></script>
 <script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/supabase-client.js"></script><script src="/admin/js/admin.js"></script>
 <script>
@@ -222,6 +223,28 @@
     if(!vcCat.ok) return vbad('category', vcCat.message);
     var vcStatus=Admin.cleanField(document.getElementById('status').value, { label:'Status', oneOf:['DRAFT','PUBLISHED'] });
     if(!vcStatus.ok) return vbad('status', vcStatus.message);
+    // Publish guards: the demo video and a mismatched provider still must
+    // never go live. An empty thumbnail is allowed only after a clear confirm.
+    if(window.MinimsaahMedia){
+      var vLink=videoUrlEl.value.trim();
+      if(window.MinimsaahMedia.hasDemoVideo(vLink)){
+        return vbad('videoUrl', 'That is the demo YouTube video. Paste the real video link.');
+      }
+      var vIssue=window.MinimsaahMedia.coverIssue({ videoUrl:vLink, thumbnail:vcThumb.value });
+      if(vIssue){
+        return vbad('thumbnail', (vIssue==='provider-mismatch' || vIssue==='video-mismatch')
+          ? 'That thumbnail belongs to a different video. Use the provider image or upload one.'
+          : 'That thumbnail is a placeholder. Use the provider image or upload one.');
+      }
+      // A YouTube link still yields a real provider image, so only ask when
+      // the card would genuinely fall back to the branded MINIMSAAH card.
+      var vDerived=window.MinimsaahMedia.realCover({ videoUrl:vLink, thumbnail:'' }, 'video');
+      if(vcStatus.value==='PUBLISHED' && !vcThumb.value && !vDerived){
+        if(!window.confirm('This video has no thumbnail. Publish it with the MINIMSAAH fallback card instead?')){
+          return vbad('thumbnail', 'Add a thumbnail, or confirm the fallback to publish without one.');
+        }
+      }
+    }
     var payload={
       title: vcTitle.value,
       videoUrl: videoUrlEl.value.trim(),

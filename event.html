@@ -74,6 +74,7 @@
 <script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/embeds.js"></script>  <script src="/assets/js/contact.js"></script>
 <script src="/assets/js/watch.js"></script>
 <script src="/assets/js/supabase-client.js"></script>
+<script src="/assets/js/media.js"></script>
 <script src="/assets/js/lib.js"></script><script>
 (function(){
   var L = window.MinimsaahLib;
@@ -101,7 +102,8 @@
       document.getElementById('day').textContent=d.getDate();
       document.getElementById('month').textContent=d.toLocaleDateString('en-US',{month:'short'}).toUpperCase();
       document.getElementById('meta').textContent=(e.location||e.venue||'')+' • '+d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+(e.endDate? ' — '+new Date(e.endDate).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'');
-      if(e.coverImage){document.getElementById('cover-wrap').classList.remove('hidden');document.getElementById('cover').src=e.coverImage;}
+      L.setCover(document.getElementById('cover'), e, 'event', e.title||'Event');
+      document.getElementById('cover-wrap').classList.remove('hidden');
       document.getElementById('desc').textContent=e.description||'';
       if(e.ticketUrl && /^https:\/\//i.test(e.ticketUrl)){var t=document.getElementById('ticket');t.classList.remove('hidden');t.href=e.ticketUrl;}
       L.renderTags(e.tags);

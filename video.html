@@ -89,7 +89,7 @@
   <a href="/index.html" class="font-['Space_Grotesk',sans-serif] text-xl tracking-[0.25em] uppercase">MINIMSAAH</a>
   <p class="text-xs text-gray-600 mt-2 font-mono">© 2026 MINIMSAAH — ACCRA, GHANA</p>
 </footer>
-<script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/embeds.js"></script>  <script src="/assets/js/contact.js"></script>
+<script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/media.js"></script><script src="/assets/js/embeds.js"></script>  <script src="/assets/js/contact.js"></script>
 <script src="/assets/js/watch.js"></script>
 <script src="/assets/js/supabase-client.js"></script>
 <script src="/assets/js/lib.js"></script>
@@ -152,7 +152,7 @@
     var thumbO=document.getElementById('thumb-overlay');
     var name=providerName(provider);
     var out=(window.MinimsaahEmbeds&&window.MinimsaahEmbeds.cleanVideoUrl(v.videoUrl))||v.videoUrl||'';
-    var t=(window.MinimsaahEmbeds?window.MinimsaahEmbeds.thumbnailUrl(v):(v.thumbnail||''))||'';
+    var t=L.coverFor(v, 'video');
     thumbO.style.display='none';
     wrap.innerHTML='';
     var box=document.createElement('div');
@@ -186,8 +186,9 @@
       }
     }catch(e){}
     // thumbnail
-    var t= (window.MinimsaahEmbeds? window.MinimsaahEmbeds.thumbnailUrl(v): (v.thumbnail||'')) || '';
-    if(t){ var thEl=document.getElementById('thumb'); thEl.src=t; thEl.alt=v.title||'Video'; }
+    var t=L.coverFor(v, 'video');
+    var thEl=document.getElementById('thumb');
+    if(thEl){ thEl.src=t; thEl.alt=v.title||'Video'; if(window.MinimsaahMedia) window.MinimsaahMedia.applyFallback(thEl, 'video'); }
     function play(){
       var provider= window.MinimsaahEmbeds? window.MinimsaahEmbeds.detectProvider(v.videoUrl):'unknown';
       var out=(window.MinimsaahEmbeds&&window.MinimsaahEmbeds.cleanVideoUrl(v.videoUrl))||'';
@@ -256,13 +257,14 @@
       if(!items.length) return;
       var grid=document.getElementById('related-grid');
       items.forEach(function(it){
-        var t= window.MinimsaahEmbeds? window.MinimsaahEmbeds.thumbnailUrl(it): (it.thumbnail||'');
+        var t= L.coverFor(it, 'video');
         var a=document.createElement('a');
         a.href='/video.html?slug='+encodeURIComponent(it.slug);
         a.className='group block rounded-sm overflow-hidden border border-white/5 bg-[#0A0A0A]';
-        a.innerHTML='<div class="aspect-[16/9] overflow-hidden bg-[#111] relative">'+(t? '<img src="'+esc(t)+'" alt="'+esc(it.title)+'" class="w-full h-full object-cover group-hover:scale-105 transition duration-700">':'')+'<div class="absolute inset-0 flex items-center justify-center"><div class="w-10 h-10 rounded-full bg-[#E63946]/90 flex items-center justify-center"><svg class="w-5 h-5 text-white ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div></div><div class="p-3"><h3 class="text-sm font-medium line-clamp-2 group-hover:text-[#E63946]">'+esc(it.title)+'</h3><span class="text-[11px] font-mono text-gray-600">'+fmt(it.publishedAt||it.createdAt)+'</span></div>';
+        a.innerHTML='<div class="aspect-[16/9] overflow-hidden bg-[#111] relative">'+(t? '<img src="'+esc(t)+'" alt="'+esc(it.title)+'" width="800" height="450" loading="lazy" data-media-type="video" class="w-full h-full object-cover group-hover:scale-105 transition duration-700">':'')+'<div class="absolute inset-0 flex items-center justify-center"><div class="w-10 h-10 rounded-full bg-[#E63946]/90 flex items-center justify-center"><svg class="w-5 h-5 text-white ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div></div></div><div class="p-3"><h3 class="text-sm font-medium line-clamp-2 group-hover:text-[#E63946]">'+esc(it.title)+'</h3><span class="text-[11px] font-mono text-gray-600">'+fmt(it.publishedAt||it.createdAt)+'</span></div>';
         grid.appendChild(a);
       });
+      try { if (window.MinimsaahMedia) window.MinimsaahMedia.hydrate(grid); } catch (_) {}
       document.getElementById('related').classList.remove('hidden');
     }catch{}
   }

@@ -97,11 +97,35 @@
     });
   }
 
-  function thumbFor(v) {
+  function thumbFor(v, type) {
+    try {
+      if (global.MinimsaahMedia) return global.MinimsaahMedia.realCover(v, type);
+    } catch (e) {}
     try {
       if (global.MinimsaahEmbeds) return global.MinimsaahEmbeds.thumbnailUrl(v);
     } catch (e) {}
     return (v && (v.thumbnail || v.coverImage)) || '';
+  }
+
+  // Always-usable image: real cover when one exists, branded fallback otherwise.
+  function coverFor(v, type) {
+    try {
+      if (global.MinimsaahMedia) return global.MinimsaahMedia.coverFor(v, type);
+    } catch (e) {}
+    return thumbFor(v, type) || '/assets/img/fallback-' + (type || 'article') + '.svg';
+  }
+
+  // Point an <img> at a safe cover and arm the one-time fallback swap.
+  // Missing rows get the branded card instead of a blank or misleading photo.
+  function setCover(img, row, type, alt) {
+    if (!img) return '';
+    var src = coverFor(row, type);
+    try {
+      if (alt) img.alt = alt;
+      if (img.getAttribute('src') !== src) img.src = src;
+      if (global.MinimsaahMedia) global.MinimsaahMedia.applyFallback(img, type);
+    } catch (e) {}
+    return src;
   }
 
   function readingTimeLabel(n) { return (n || 5) + ' min read'; }
@@ -345,6 +369,8 @@
     cleanQuery: cleanQuery,
     sortFeaturedFirst: sortFeaturedFirst,
     thumbFor: thumbFor,
+    coverFor: coverFor,
+    setCover: setCover,
     readingTimeLabel: readingTimeLabel,
     fetchPublished: fetchPublished,
     makePager: makePager,

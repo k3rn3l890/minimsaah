@@ -23,10 +23,28 @@ const DEFAULT_IMAGE =
 
 const TYPES = {
   article: { table: 'articles', file: 'article.html', ogType: 'article', schema: 'NewsArticle', dateField: 'published_at', select: 'slug,published_at,title,excerpt,cover_image,author:users(first_name,last_name)' },
-  video: { table: 'videos', file: 'video.html', ogType: 'video.other', schema: 'VideoObject', dateField: 'published_at', select: 'slug,published_at,title,description,thumbnail' },
-  documentary: { table: 'documentaries', file: 'documentary.html', ogType: 'video.movie', schema: 'Movie', dateField: 'published_at', select: 'slug,published_at,title,description,cover_image' },
+  video: { table: 'videos', file: 'video.html', ogType: 'video.other', schema: 'VideoObject', dateField: 'published_at', select: 'slug,published_at,title,description,thumbnail,video_url,embed_url' },
+  documentary: { table: 'documentaries', file: 'documentary.html', ogType: 'video.movie', schema: 'Movie', dateField: 'published_at', select: 'slug,published_at,title,description,cover_image,video_url,embed_url' },
   event: { table: 'events', file: 'event.html', ogType: 'website', schema: 'Event', dateField: 'date', select: 'slug,date,title,description,cover_image,location,venue' },
 };
+
+// Social cards use the same resolver as the pages: real cover first, then a
+// branded fallback for the story type. Never the demo video still or a
+// provider-mismatched image. Social platforms do not render SVG, so these
+// point at PNG renders of the same branded cards (assets/img/fallback-*.png).
+const FALLBACK_IMAGE = {
+  article: '/assets/img/fallback-article.png',
+  video: '/assets/img/fallback-video.png',
+  documentary: '/assets/img/fallback-documentary.png',
+  event: '/assets/img/fallback-event.png',
+};
+
+function mediaResolver() {
+  if (!globalThis.MinimsaahMedia) {
+    try { require(path.join(ROOT, 'assets/js/media.js')); } catch (e) {}
+  }
+  return globalThis.MinimsaahMedia || null;
+}
 
 function getJSON(url, headers, timeoutMs) {
   return new Promise(function (resolve, reject) {
@@ -69,11 +87,11 @@ function text(v, max) {
   return v;
 }
 
-function absImg(u) {
+function absImg(u, kind) {
   u = String(u || '').trim();
-  if (!u) return DEFAULT_IMAGE;
   if (/^https:\/\//i.test(u)) return u;
   if (u.charAt(0) === '/') return SITE + u;
+  if (kind && FALLBACK_IMAGE[kind]) return SITE + FALLBACK_IMAGE[kind];
   return DEFAULT_IMAGE;
 }
 
@@ -87,7 +105,9 @@ function safeSlug(s) {
 function headBlock(kind, conf, row, pageUrl) {
   var title = text(row.title, 120) || (kind.charAt(0).toUpperCase() + kind.slice(1) + ' | MINIMSAAH');
   var desc = text(row.excerpt || row.description, 200) || 'Sports stories from Accra, Ghana.';
-  var img = absImg(row.cover_image || row.thumbnail);
+  var M = mediaResolver();
+  var real = M ? M.realCover(row, kind) : (row.cover_image || row.thumbnail || '');
+  var img = absImg(real, kind);
   var author = 'MINIMSAAH';
   try {
     if (row.author) {

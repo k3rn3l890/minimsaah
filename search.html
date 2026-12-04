@@ -133,11 +133,6 @@
 .result-card article:hover .result-media .result-cover{
   transform:scale(1.05);
 }
-.result-media .result-cover-fallback{
-  width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:linear-gradient(180deg,#0A0A0A,#111);color:rgba(255,255,255,0.45);
-}
-.result-media .result-cover-fallback iconify-icon{opacity:0.6;}
 .result-badge{
   position:absolute;
   top:12px;left:12px;
@@ -408,6 +403,7 @@
 <script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script>
 <script src="/assets/js/supabase-client.js"></script>
+<script src="/assets/js/media.js"></script>
 <script src="/assets/js/lib.js"></script>
 <script src="/assets/js/search.js"></script>
 <script>
@@ -595,10 +591,8 @@
     if (res.category) typeMeta += ' • ' + String(res.category).replace(/_/g,' ');
     if (dateText) typeMeta += ' • ' + dateText;
     var tagsHtml = (res.tags || []).slice(0,3).map(function(t){ return '<span class="result-tag">#'+esc(t)+'</span>'; }).join('');
-    var cover = res.cover || '';
-    var thumb = cover
-      ? '<img src="'+esc(cover)+'" alt="'+esc(res.title)+'" width="800" height="450" loading="lazy" class="result-cover" onerror="this.style.display=\'none\';">'
-      : '<div class="result-cover-fallback"><iconify-icon icon="mdi:file-document" width="40" height="40" class="text-gray-700"></iconify-icon><div class="text-[10px] font-mono text-gray-500 uppercase tracking-widest mt-4">no image available</div></div>';
+    var cover = res.image || res.cover || '';
+    var thumb = '<img src="'+esc(cover)+'" alt="'+esc(res.title)+'" width="800" height="450" loading="lazy" class="result-cover" data-media-type="'+esc(res.type)+'">';
     var isPlayable = (res.type === 'video' || res.type === 'documentary' || res.videoUrl || res.embedUrl);
     return '<a href="'+esc(res.url)+'" class="result-card touch-manipulation">'+
       '<article>'+
@@ -618,7 +612,7 @@
   }
 
   function renderResults(filterType){
-    var list = filterType === 'all' ? allResults : allResults.filter(function(r){ return r.type === filterType; });
+    var list = S.filterByType(allResults, filterType);
     var slice = list.slice(0, showing);
     resultsGrid.innerHTML = '';
     if (slice.length === 0){
@@ -639,7 +633,13 @@
     slice.forEach(function(res){
       var div = document.createElement('div');
       div.innerHTML = resultCardHtml(res);
-      resultsGrid.appendChild(div.firstElementChild);
+      var card = div.firstElementChild;
+      resultsGrid.appendChild(card);
+      try {
+        if (window.MinimsaahMedia && card) {
+          window.MinimsaahMedia.applyFallback(card.querySelector('img'), res.type);
+        }
+      } catch (e) {}
     });
     var hasMore = showing < list.length;
     loadMoreWrap.classList.toggle('hidden', !hasMore);

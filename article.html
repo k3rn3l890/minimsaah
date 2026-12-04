@@ -111,6 +111,7 @@
   <script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/embeds.js"></script>  <script src="/assets/js/contact.js"></script>
 <script src="/assets/js/watch.js"></script>
 <script src="/assets/js/supabase-client.js"></script>
+<script src="/assets/js/media.js"></script>
 <script src="/assets/js/lib.js"></script>
 <script src="/assets/js/player.js"></script>
 <script>
@@ -147,7 +148,11 @@
       document.getElementById('author').textContent='By '+(a.author? (a.author.firstName+' '+a.author.lastName):'MINIMSAAH');
       document.getElementById('reading').textContent=(a.readingTime||5)+' min read';
       document.getElementById('views').textContent=(a.viewCount||0)+' views';
-      if(a.coverImage){ var w=document.getElementById('cover-wrap'); w.classList.remove('hidden'); document.getElementById('cover').src=a.coverImage; document.getElementById('cover').alt=a.title; }
+      if(a.coverImage || window.MinimsaahMedia){
+        var coverEl=document.getElementById('cover');
+        L.setCover(coverEl, a, 'article', a.title);
+        document.getElementById('cover-wrap').classList.remove('hidden');
+      }
       // body: split paragraphs
       var body=document.getElementById('body');
       var html=(a.body||'').split('\n').map(function(p){ p=p.trim(); return p? '<p>'+esc(p)+'</p>':''; }).join('');
@@ -187,9 +192,10 @@
         var a=document.createElement('a');
         a.href='/article.html?slug='+encodeURIComponent(it.slug);
         a.className='group block rounded-sm overflow-hidden border border-white/5 bg-[#0A0A0A]';
-        a.innerHTML='<div class="aspect-[16/9] overflow-hidden bg-[#111]">'+(it.coverImage? '<img src="'+esc(it.coverImage)+'" alt="'+esc(it.title)+'" class="w-full h-full object-cover group-hover:scale-105 transition duration-700">':'')+'</div><div class="p-4"><span class="text-[10px] font-mono tracking-widest text-[#E63946] uppercase">'+esc((it.category||'').replace(/_/g,' '))+'</span><h3 class="font-[Space_Grotesk,sans-serif] text-sm font-medium mt-1 group-hover:text-[#E63946] line-clamp-2">'+esc(it.title)+'</h3><span class="text-[11px] font-mono text-gray-600 mt-1 block">'+fmt(it.publishedAt||it.createdAt)+'</span></div>';
+        a.innerHTML='<div class="aspect-[16/9] overflow-hidden bg-[#111]"><img src="'+esc(L.coverFor(it, 'article'))+'" alt="'+esc(it.title)+'" width="800" height="450" loading="lazy" data-media-type="article" class="w-full h-full object-cover group-hover:scale-105 transition duration-700"></div><div class="p-4"><span class="text-[10px] font-mono tracking-widest text-[#E63946] uppercase">'+esc((it.category||'').replace(/_/g,' '))+'</span><h3 class="font-[Space_Grotesk,sans-serif] text-sm font-medium mt-1 group-hover:text-[#E63946] line-clamp-2">'+esc(it.title)+'</h3><span class="text-[11px] font-mono text-gray-600 mt-1 block">'+fmt(it.publishedAt||it.createdAt)+'</span></div>';
         grid.appendChild(a);
       });
+      try { if (window.MinimsaahMedia) window.MinimsaahMedia.hydrate(grid); } catch (_) {}
       document.getElementById('related').classList.remove('hidden');
     }catch{}
   }

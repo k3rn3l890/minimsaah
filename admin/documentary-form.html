@@ -41,7 +41,7 @@
     <p id="err" class="hidden text-xs text-[#E63946] bg-[#E63946]/10 border border-[#E63946]/20 rounded-sm px-3 py-2"></p><p id="ok" class="hidden text-xs text-green-400 bg-green-900/20 border border-green-800 rounded-sm px-3 py-2"></p>
   </form>
 </main>
-<script src="/assets/js/embeds.js"></script><script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/supabase-client.js"></script><script src="/admin/js/admin.js"></script>
+<script src="/assets/js/media.js"></script><script src="/assets/js/embeds.js"></script><script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/supabase-client.js"></script><script src="/admin/js/admin.js"></script>
 <script>
 (function(){
   if(typeof window.Admin==='undefined'||!Admin.requireAuth){location.href='/admin/login.html';}else{Admin.requireAuth().then(function(){document.documentElement.classList.remove('mm-guard');}).catch(function(){});}
@@ -139,6 +139,28 @@
     }
     var dcStatus=Admin.cleanField(document.getElementById('status').value, { label:'Status', oneOf:['DRAFT','PUBLISHED'] });
     if(!dcStatus.ok) return dbad('status', dcStatus.message);
+    // Publish guards: the demo video and a mismatched provider still must
+    // never go live. An empty cover is allowed only after a clear confirm.
+    if(window.MinimsaahMedia){
+      var dcLink=(document.getElementById('videoUrl').value||'').trim();
+      if(window.MinimsaahMedia.hasDemoVideo(dcLink)){
+        return dbad('videoUrl', 'That is the demo YouTube video. Paste the real video link.');
+      }
+      var dcIssue=window.MinimsaahMedia.coverIssue({ videoUrl:dcLink, coverImage:dcCover.value });
+      if(dcIssue){
+        return dbad('coverImage', (dcIssue==='provider-mismatch' || dcIssue==='video-mismatch')
+          ? 'That cover belongs to a different video. Use the provider image or upload one.'
+          : 'That cover is a placeholder. Use the provider image or upload one.');
+      }
+      // A YouTube link still yields a real provider image, so only ask when
+      // the card would genuinely fall back to the branded MINIMSAAH card.
+      var dcDerived=window.MinimsaahMedia.realCover({ videoUrl:dcLink, coverImage:'' }, 'documentary');
+      if(dcStatus.value==='PUBLISHED' && !dcCover.value && !dcDerived){
+        if(!window.confirm('This documentary has no cover photo. Publish it with the MINIMSAAH fallback card instead?')){
+          return dbad('coverImage', 'Add a cover photo, or confirm the fallback to publish without one.');
+        }
+      }
+    }
     var payload={
       title: dcTitle.value,
       slug: dcSlug.value||undefined,

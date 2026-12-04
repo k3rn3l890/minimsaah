@@ -49,11 +49,13 @@ function loadBrowserScript(relPath, stubs) {
 let Admin;
 let Embeds;
 let Lib;
+let Media;
 let Search;
 before(() => {
   Admin = loadBrowserScript('admin/js/admin.js', browserStubs()).Admin;
   Embeds = loadBrowserScript('assets/js/embeds.js', browserStubs()).MinimsaahEmbeds;
   Lib = loadBrowserScript('assets/js/lib.js', browserStubs()).MinimsaahLib;
+  Media = loadBrowserScript('assets/js/media.js', browserStubs()).MinimsaahMedia;
   Search = loadBrowserScript('assets/js/search.js', browserStubs()).MinimsaahSearch;
 });
 
@@ -91,6 +93,17 @@ describe('sitemap helpers', () => {
 
   it('TYPES covers all four story kinds', () => {
     assert.deepEqual(Object.keys(sm.TYPES).sort(), ['article', 'documentary', 'event', 'video']);
+  });
+
+  it('headBlock falls back to a PNG social card, never the demo still', () => {
+    const html = sm.headBlock(
+      'video',
+      sm.TYPES.video,
+      { title: 'T', description: 'd', video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+      'https://minimsaah.vercel.app/video/x'
+    );
+    assert.ok(html.includes('og:image" content="https://minimsaah.vercel.app/assets/img/fallback-video.png"'));
+    assert.ok(!html.includes('dQw4w9WgXcQ'));
   });
 });
 
@@ -260,6 +273,140 @@ describe('MinimsaahEmbeds', () => {
   });
 });
 
+// ---- 8b. shared media resolver (missing/wrong thumbnails) ----
+describe('MinimsaahMedia', () => {
+  const YT = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
+  const YT_ID = 'jNQXAC9IVRw';
+  const YT_OTHER = 'https://www.youtube.com/watch?v=aaaaaaaaaaa';
+  const TIKTOK = 'https://www.tiktok.com/@nkminimsaah/video/7691091832557587733';
+  const DEMO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+  const DEMO_THUMB = 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
+  const ytThumb = (id) => 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg';
+
+  it('maps table and page types to one branded fallback each', () => {
+    assert.equal(Media.typeKey('articles'), 'article');
+    assert.equal(Media.typeKey('article'), 'article');
+    assert.equal(Media.typeKey('videos'), 'video');
+    assert.equal(Media.typeKey('documentaries'), 'documentary');
+    assert.equal(Media.typeKey('events'), 'event');
+    assert.equal(Media.typeKey('nonsense'), 'article');
+    assert.equal(Media.fallbackFor('videos'), '/assets/img/fallback-video.svg');
+    assert.equal(Media.fallbackFor('documentaries'), '/assets/img/fallback-documentary.svg');
+    assert.equal(Media.fallbackFor('events'), '/assets/img/fallback-event.svg');
+  });
+
+  it('cleanCover allows https and site-relative paths only', () => {
+    assert.equal(Media.cleanCover('https://x.test/a.jpg'), 'https://x.test/a.jpg');
+    assert.equal(Media.cleanCover(' /assets/img/a.jpg '), '/assets/img/a.jpg');
+    assert.equal(Media.cleanCover('http://x.test/a.jpg'), '');
+    assert.equal(Media.cleanCover('javascript:alert(1)'), '');
+    assert.equal(Media.cleanCover('data:image/png;base64,x'), '');
+    assert.equal(Media.cleanCover('//evil.test/a.jpg'), '');
+    assert.equal(Media.cleanCover(''), '');
+  });
+
+  it('keeps a stored real cover', () => {
+    assert.equal(Media.realCover({ cover_image: 'https://x.test/c.jpg' }, 'article'), 'https://x.test/c.jpg');
+    assert.equal(Media.realCover({ coverImage: 'https://x.test/c.jpg' }, 'event'), 'https://x.test/c.jpg');
+    assert.equal(Media.realCover({ thumbnail: 'https://x.test/t.jpg' }, 'video'), 'https://x.test/t.jpg');
+  });
+
+  it('derives a real YouTube thumbnail when no cover is stored', () => {
+    assert.equal(Media.realCover({ video_url: YT }, 'video'), ytThumb(YT_ID));
+    assert.equal(Media.realCover({ videoUrl: YT }, 'documentary'), ytThumb(YT_ID));
+    assert.equal(
+      Media.realCover({ video_url: 'https://www.youtube-nocookie.com/embed/' + YT_ID }, 'video'),
+      ytThumb(YT_ID)
+    );
+  });
+
+  it('rejects the demo video and its still', () => {
+    assert.equal(Media.realCover({ video_url: DEMO }, 'video'), '');
+    assert.equal(Media.realCover({ thumbnail: DEMO_THUMB, video_url: TIKTOK }, 'video'), '');
+    assert.equal(Media.coverFor({ video_url: DEMO }, 'video'), '/assets/img/fallback-video.svg');
+  });
+
+  it('rejects a YouTube still on a TikTok row', () => {
+    const row = { video_url: TIKTOK, thumbnail: ytThumb(YT_ID) };
+    assert.equal(Media.coverIssue(row), 'provider-mismatch');
+    assert.equal(Media.realCover(row, 'video'), '');
+  });
+
+  it('drops a still from another YouTube video, then derives the right one', () => {
+    const row = { video_url: YT_OTHER, thumbnail: ytThumb(YT_ID) };
+    assert.equal(Media.coverIssue(row), 'video-mismatch');
+    assert.equal(Media.realCover(row, 'video'), ytThumb('aaaaaaaaaaa'));
+  });
+
+  it('rejects the accidental 1x1 white upload', () => {
+    const row = { cover_image: 'https://x.test/b40a89a6-ff09-4fbc-bc96-a392a642e771.png' };
+    assert.equal(Media.isBadCover(row.cover_image), true);
+    assert.equal(Media.coverIssue(row), 'bad-cover');
+    assert.equal(Media.realCover(row, 'article'), '');
+  });
+
+  it('coverIssue names each bad state and clears a good cover', () => {
+    assert.equal(Media.coverIssue({}), '');
+    assert.equal(Media.coverIssue({ cover_image: 'https://x.test/c.jpg' }), '');
+    assert.equal(Media.coverIssue({ cover_image: 'http://x.test/c.jpg' }), 'bad-cover');
+    assert.equal(Media.coverIssue({ thumbnail: DEMO_THUMB }), 'demo-thumbnail');
+  });
+
+  it('coverFor always returns a usable image', () => {
+    assert.equal(Media.coverFor({}, 'article'), '/assets/img/fallback-article.svg');
+    assert.equal(Media.coverFor({ title: 'T' }, 'event'), '/assets/img/fallback-event.svg');
+    assert.equal(Media.coverFor({ cover_image: 'https://x.test/c.jpg' }, 'article'), 'https://x.test/c.jpg');
+  });
+
+  it('hasDemoVideo spots the placeholder link', () => {
+    assert.equal(Media.hasDemoVideo(DEMO), true);
+    assert.equal(Media.hasDemoVideo(YT), false);
+    assert.equal(Media.hasDemoVideo(''), false);
+  });
+
+  function fakeImg(src) {
+    const handlers = {};
+    return {
+      attrs: { src: src },
+      complete: false,
+      naturalWidth: 1,
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      addEventListener(ev, fn) { (handlers[ev] || (handlers[ev] = [])).push(fn); },
+      fire(ev) { (handlers[ev] || []).forEach((fn) => fn()); },
+      get src() { return this.attrs.src; },
+      set src(v) { this.attrs.src = v; },
+    };
+  }
+
+  it('applyFallback swaps a broken image once', () => {
+    const img = fakeImg('https://x.test/missing.jpg');
+    Media.applyFallback(img, 'video');
+    assert.equal(img.attrs['data-fallback'], '/assets/img/fallback-video.svg');
+    img.fire('error');
+    assert.equal(img.src, '/assets/img/fallback-video.svg');
+    img.fire('error');
+    assert.equal(img.src, '/assets/img/fallback-video.svg');
+  });
+
+  it('applyFallback repairs a cached broken image immediately', () => {
+    const img = fakeImg('https://x.test/missing.jpg');
+    img.complete = true;
+    img.naturalWidth = 0;
+    Media.applyFallback(img, 'article');
+    assert.equal(img.src, '/assets/img/fallback-article.svg');
+  });
+
+  it('hydrate arms every data-media-type image', () => {
+    const a = fakeImg('https://x.test/a.jpg');
+    const b = fakeImg('https://x.test/b.jpg');
+    const root = { querySelectorAll: () => [a, b] };
+    assert.equal(Media.hydrate(root), 2);
+    assert.equal(a.attrs['data-fallback-wired'], '1');
+    assert.equal(b.attrs['data-fallback-wired'], '1');
+  });
+});
+
 // ---- 9. search engine (Phase 4) ----
 describe('MinimsaahSearch', () => {
   it('buildTextFilter produces no outer parentheses (Supabase wraps .or())', () => {
@@ -331,6 +478,38 @@ describe('MinimsaahSearch', () => {
     assert.equal(art.cover, '');
     const evt = Search.toResult({ title: 'E', slug: 's', id: '2' }, 'events');
     assert.equal(evt.cover, '');
+  });
+
+  it('toResult always gives the card a usable image plus the real cover', () => {
+    const art = Search.toResult({ title: 'A', slug: 's', id: '1' }, 'articles');
+    assert.equal(art.cover, '', 'real cover stays empty');
+    assert.equal(art.image, '/assets/img/fallback-article.svg', 'card image falls back');
+    assert.equal(art.fallback, '/assets/img/fallback-article.svg');
+    const vid = Search.toResult(
+      { title: 'V', slug: 's', id: '2', video_url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw' },
+      'videos'
+    );
+    assert.ok(vid.image.includes('img.youtube.com/vi/jNQXAC9IVRw/hqdefault.jpg'), vid.image);
+    const demo = Search.toResult(
+      { title: 'V', slug: 's', id: '3', video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+      'videos'
+    );
+    assert.equal(demo.cover, '');
+    assert.equal(demo.image, '/assets/img/fallback-video.svg');
+  });
+
+  it('filterByType maps table-name pills to singular result types', () => {
+    const rows = [
+      Search.toResult({ title: 'A', slug: 'a', id: '1' }, 'articles'),
+      Search.toResult({ title: 'V', slug: 'v', id: '2' }, 'videos'),
+      Search.toResult({ title: 'D', slug: 'd', id: '3' }, 'documentaries'),
+      Search.toResult({ title: 'E', slug: 'e', id: '4' }, 'events'),
+    ];
+    assert.equal(Search.filterByType(rows, 'all').length, 4);
+    assert.deepEqual(Search.filterByType(rows, 'videos').map((r) => r.type), ['video']);
+    assert.deepEqual(Search.filterByType(rows, 'events').map((r) => r.type), ['event']);
+    assert.equal(Search.filterByType(rows, 'documentaries')[0].title, 'D');
+    assert.equal(Search.filterByType(rows, 'articles')[0].title, 'A');
   });
 
   it('extractYouTubeId parses watch, embed, shorts and youtu.be URLs', () => {
@@ -412,6 +591,63 @@ describe('search.html UI', () => {
   it('no header-search or type-chip leftovers in search.html', () => {
     assert.ok(!searchHtml.includes('header-search'), 'no header-search reference');
     assert.ok(!searchHtml.includes('type-chip'), 'no type-chip class reference');
+  });
+});
+
+// ---- 8a. media.js loading + admin publish guards ----
+describe('media wiring and admin guards', () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+  it('every public page that renders covers loads media.js', () => {
+    const pages = [
+      'index.html', 'search.html', 'article.html', 'video.html', 'documentary.html',
+      'event.html', 'articles.html', 'videos.html', 'documentaries.html',
+      'admin/article-form.html', 'admin/video-form.html',
+      'admin/documentary-form.html', 'admin/event-form.html',
+    ];
+    for (const rel of pages) {
+      assert.ok(read(rel).includes('/assets/js/media.js'), `${rel} must load media.js`);
+    }
+  });
+
+  it('media.js loads before the scripts that delegate to it', () => {
+    for (const rel of ['index.html', 'video.html', 'documentary.html', 'admin/video-form.html', 'admin/documentary-form.html']) {
+      const t = read(rel);
+      assert.ok(t.indexOf('/assets/js/media.js') < t.indexOf('/assets/js/embeds.js'), `${rel}: media before embeds`);
+    }
+    for (const rel of ['search.html', 'article.html', 'video.html', 'documentary.html', 'event.html', 'articles.html', 'videos.html', 'documentaries.html']) {
+      const t = read(rel);
+      assert.ok(t.indexOf('/assets/js/media.js') < t.indexOf('/assets/js/lib.js'), `${rel}: media before lib`);
+    }
+  });
+
+  it('admin forms block bad covers and make empty covers deliberate', () => {
+    for (const rel of ['admin/article-form.html', 'admin/event-form.html']) {
+      const t = read(rel);
+      assert.ok(t.includes('coverIssue('), `${rel}: bad-cover guard`);
+      assert.ok(t.includes('window.confirm('), `${rel}: fallback confirm`);
+    }
+    for (const rel of ['admin/video-form.html', 'admin/documentary-form.html']) {
+      const t = read(rel);
+      assert.ok(t.includes('coverIssue('), `${rel}: mismatched-cover guard`);
+      assert.ok(t.includes('hasDemoVideo('), `${rel}: demo-video guard`);
+      assert.ok(t.includes('window.confirm('), `${rel}: fallback confirm`);
+    }
+  });
+
+  it('media audit covers every table and uses the site resolver', async () => {
+    const audit = await import('../scripts/audit-media.mjs');
+    assert.deepEqual(
+      audit.TABLES.map((t) => t.type),
+      ['article', 'video', 'documentary', 'event']
+    );
+    const M = audit.loadMedia();
+    assert.equal(typeof M.coverFor, 'function');
+    assert.equal(M.coverFor({}, 'video'), '/assets/img/fallback-video.svg');
+    assert.equal(
+      M.coverIssue({ thumbnail: 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg' }),
+      'demo-thumbnail'
+    );
   });
 });
 
@@ -557,6 +793,22 @@ describe('MinimsaahLib', () => {
     const pager = L2.makePager('articles', 'published_at', 100, 100);
     assert.deepEqual(await pager.next(), []);
     assert.equal(pager.done(), true);
+  });
+
+  it('coverFor never returns empty and setCover writes it', () => {
+    assert.equal(Lib.coverFor({}, 'article'), '/assets/img/fallback-article.svg');
+    assert.equal(Lib.coverFor({}, 'documentary'), '/assets/img/fallback-documentary.svg');
+    assert.equal(Lib.coverFor({ coverImage: 'https://x.test/c.jpg' }, 'article'), 'https://x.test/c.jpg');
+    const img = {
+      attrs: {},
+      getAttribute(k) { return this.attrs[k] || null; },
+      get src() { return this.attrs.src; },
+      set src(v) { this.attrs.src = v; },
+    };
+    const src = Lib.setCover(img, { title: 'T' }, 'video', 'T');
+    assert.equal(src, '/assets/img/fallback-video.svg');
+    assert.equal(img.src, '/assets/img/fallback-video.svg');
+    assert.equal(img.alt, 'T');
   });
 });
 

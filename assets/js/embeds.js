@@ -75,12 +75,23 @@
     return isAllowedEmbedUrl(built) ? built : '';
   }
 
+  // Seed-data placeholder — never a real story image.
+  var DEMO_YOUTUBE_ID = 'dQw4w9WgXcQ';
+
   function thumbnailUrl(video, fallback) {
-    if (video && video.thumbnail) return video.thumbnail;
-    if (video && video.coverImage) return video.coverImage;
+    // media.js owns the full stored-cover/provider rules. When it is loaded,
+    // use it so every page agrees on what counts as a real image.
+    if (global.MinimsaahMedia && global.MinimsaahMedia.realCover) {
+      try {
+        var real = global.MinimsaahMedia.realCover(video, (video && video.coverImage) ? 'documentary' : 'video');
+        return real || fallback || '';
+      } catch (e) {}
+    }
+    var stored = (video && (video.thumbnail || video.coverImage)) || '';
+    if (stored && stored.indexOf(DEMO_YOUTUBE_ID) === -1) return stored;
     // YouTube fallback
     var id = extractYouTubeId(video && video.videoUrl || '');
-    if (id) return 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg';
+    if (id && id !== DEMO_YOUTUBE_ID) return 'https://img.youtube.com/vi/' + id + '/hqdefault.jpg';
     // No fake default images: unknown means '' so cards show a clean title card.
     return fallback || '';
   }
