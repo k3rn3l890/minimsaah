@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/tailwind.css">
+<link rel="stylesheet" href="/assets/css/article-body.css">
 <style>*:focus-visible{outline:2px solid #E63946;outline-offset:2px}</style>
 <style>html.mm-guard body{visibility:hidden}</style>
 <script>document.documentElement.className+=' mm-guard';</script>
@@ -47,8 +48,38 @@
       <textarea id="excerpt" rows="2" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none"></textarea>
     </div>
     <div>
-      <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Body * (paragraphs separated by blank line)</label>
+      <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Body * (one paragraph per line)</label>
       <textarea id="body" required rows="10" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm leading-relaxed focus:border-[#E63946]/50 focus:outline-none"></textarea>
+      <p class="text-[11px] font-mono text-gray-600 mt-1">Each line becomes a paragraph. Images go on their own line between paragraphs.</p>
+    </div>
+    <div class="bg-[#050505] border border-white/10 rounded-sm p-3 md:p-4 space-y-3">
+      <div>
+        <span class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Inline images</span>
+        <p class="text-[11px] font-mono text-gray-600 mt-1 leading-relaxed">Upload a photo, add a caption, then insert it at the cursor. The body stores it as <span class="text-gray-400">![caption](url)</span> on its own line — repeat for as many images as the story needs.</p>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label for="inline-caption" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Caption / alt text *</label>
+          <input id="inline-caption" maxlength="300" placeholder="Kotoko fans fill the stadium" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+        </div>
+        <div>
+          <label for="inline-url" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Image URL</label>
+          <input id="inline-url" placeholder="https://..." class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-mono tracking-widest uppercase cursor-pointer hover:bg-white/10 rounded-sm touch-manipulation">Upload image<input id="inline-file" type="file" accept="image/*" class="hidden"></label>
+        <button type="button" id="inline-insert" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-4 py-2.5 rounded-sm touch-manipulation">Insert into article</button>
+        <a href="/admin/media.html" target="_blank" rel="noopener" class="text-[11px] font-mono text-gray-500 underline decoration-white/20 hover:text-white">Browse media library</a>
+        <span id="inline-status" role="status" aria-live="polite" class="text-[11px] font-mono text-gray-500"></span>
+      </div>
+      <div id="inline-preview-wrap" class="hidden">
+        <img id="inline-preview" src="" alt="" class="max-h-40 w-auto border border-white/10 rounded-sm">
+      </div>
+      <details id="body-preview-details" class="border-t border-white/10 pt-3">
+        <summary class="cursor-pointer text-[11px] font-mono tracking-widest uppercase text-gray-400 hover:text-white">Preview article body</summary>
+        <div id="body-preview" class="article-body mt-3 bg-[#050505] border border-white/10 rounded-sm p-4 text-sm leading-relaxed text-gray-200"></div>
+      </details>
     </div>
     <div>
       <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Cover Image (upload persists in Storage)</label>
@@ -81,7 +112,7 @@
     <p id="ok" class="hidden text-xs text-green-400 bg-green-900/20 border border-green-800 rounded-sm px-3 py-2"></p>
   </form>
 </main>
-<script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/supabase-client.js"></script><script src="/assets/js/media.js"></script><script src="/admin/js/admin.js"></script>
+<script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/supabase-client.js"></script><script src="/assets/js/media.js"></script><script src="/admin/js/admin.js"></script><script src="/assets/js/article-body.js"></script>
 <script>
 (function(){
   if(typeof window.Admin==='undefined'||!Admin.requireAuth){location.href='/admin/login.html';}else{Admin.requireAuth().then(function(){document.documentElement.classList.remove('mm-guard');}).catch(function(){});}
@@ -116,6 +147,104 @@
       coverPreview.classList.remove('hidden');
       Admin.toast('Uploaded to '+data.url);
     }catch(ex){ Admin.toast(ex.message,'error'); }
+  });
+
+  // Inline images: upload, preview, insert at cursor as ![caption](url)
+  var bodyEl=document.getElementById('body');
+  var inlineCaption=document.getElementById('inline-caption');
+  var inlineUrl=document.getElementById('inline-url');
+  var inlineFile=document.getElementById('inline-file');
+  var inlineInsert=document.getElementById('inline-insert');
+  var inlineStatus=document.getElementById('inline-status');
+  var inlinePreviewWrap=document.getElementById('inline-preview-wrap');
+  var inlinePreview=document.getElementById('inline-preview');
+  var bodyPreviewDetails=document.getElementById('body-preview-details');
+  var bodyPreview=document.getElementById('body-preview');
+  var previewTimer=null;
+
+  function inlineCleanUrl(url){
+    try{
+      if(window.MinimsaahArticleBody) return window.MinimsaahArticleBody.cleanUrl(url);
+    }catch(e){}
+    var v=String(url||'').trim();
+    if(/^https:\/\//i.test(v)) return v;
+    if(v.charAt(0)==='/'&&v.charAt(1)!=='/') return v;
+    return '';
+  }
+  function setInlinePreview(url){
+    var clean=inlineCleanUrl(url);
+    if(clean){
+      inlinePreview.src=clean;
+      inlinePreviewWrap.classList.remove('hidden');
+    } else {
+      inlinePreview.removeAttribute('src');
+      inlinePreviewWrap.classList.add('hidden');
+    }
+  }
+  function renderBodyPreview(){
+    if(!bodyPreview) return;
+    var html='';
+    try{
+      if(window.MinimsaahArticleBody) html=window.MinimsaahArticleBody.render(bodyEl.value||'');
+    }catch(e){}
+    bodyPreview.innerHTML=html || '<p class="text-gray-500">No content.</p>';
+    try{ if(window.MinimsaahMedia) window.MinimsaahMedia.hydrate(bodyPreview); }catch(e){}
+  }
+  function scheduleBodyPreview(){
+    if(!bodyPreviewDetails||!bodyPreviewDetails.open) return;
+    clearTimeout(previewTimer);
+    previewTimer=setTimeout(renderBodyPreview,150);
+  }
+  inlineUrl.addEventListener('input', function(){ setInlinePreview(inlineUrl.value); });
+  bodyEl.addEventListener('input', scheduleBodyPreview);
+  if(bodyPreviewDetails){
+    bodyPreviewDetails.addEventListener('toggle', function(){
+      if(bodyPreviewDetails.open) renderBodyPreview();
+    });
+  }
+  inlineFile.addEventListener('change', async function(e){
+    var f=e.target.files[0];
+    if(!f) return;
+    try{
+      Admin.toast('Uploading image…');
+      var data;
+      var meta={ alt: inlineCaption.value.trim(), caption: inlineCaption.value.trim() };
+      if(Admin.useSupabase()){ data=await Admin.supaUpload(f, meta, { imagesOnly:true }); }
+      else { var fd=new FormData(); fd.append('file', f); data=await Admin.request('/media/upload',{method:'POST',body:fd}); }
+      inlineUrl.value=data.url;
+      setInlinePreview(data.url);
+      inlineStatus.textContent='Uploaded. Add a caption, then insert.';
+      Admin.toast('Image uploaded');
+    }catch(ex){ Admin.toast(ex.message,'error'); }
+    finally { e.target.value=''; }
+  });
+  inlineInsert.addEventListener('click', function(){
+    var caption=inlineCaption.value.trim();
+    var url=inlineCleanUrl(inlineUrl.value);
+    if(!caption){ Admin.toast('Add a short caption / alt text first','error'); inlineCaption.focus(); return; }
+    if(!url){ Admin.toast('Image URL must start with https:// or /','error'); inlineUrl.focus(); return; }
+    caption=caption.replace(/[\[\]\r\n]+/g,' ').replace(/\s+/g,' ').trim();
+    var token='!['+caption+']('+url+')';
+    var start=typeof bodyEl.selectionStart==='number'?bodyEl.selectionStart:bodyEl.value.length;
+    var end=typeof bodyEl.selectionEnd==='number'?bodyEl.selectionEnd:start;
+    var before=bodyEl.value.slice(0,start);
+    var after=bodyEl.value.slice(end);
+    var prefix=(before && !/\n$/.test(before)) ? '\n' : '';
+    var suffix=(after && !/^\n/.test(after)) ? '\n' : '';
+    var insert=prefix+token+suffix;
+    bodyEl.value=before+insert+after;
+    var pos=before.length+insert.length;
+    try{ bodyEl.selectionStart=bodyEl.selectionEnd=pos; bodyEl.focus(); }catch(e){}
+    inlineStatus.textContent='Inserted into the body.';
+    Admin.toast('Image inserted');
+    scheduleBodyPreview();
+  });
+  // Enter in either inline field inserts the image instead of submitting the
+  // whole article form.
+  [inlineCaption, inlineUrl].forEach(function(el){
+    el.addEventListener('keydown', function(e){
+      if(e.key==='Enter'){ e.preventDefault(); inlineInsert.click(); }
+    });
   });
 
   // load edit

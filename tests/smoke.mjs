@@ -51,12 +51,14 @@ let Embeds;
 let Lib;
 let Media;
 let Search;
+let ArticleBody;
 before(() => {
   Admin = loadBrowserScript('admin/js/admin.js', browserStubs()).Admin;
   Embeds = loadBrowserScript('assets/js/embeds.js', browserStubs()).MinimsaahEmbeds;
   Lib = loadBrowserScript('assets/js/lib.js', browserStubs()).MinimsaahLib;
   Media = loadBrowserScript('assets/js/media.js', browserStubs()).MinimsaahMedia;
   Search = loadBrowserScript('assets/js/search.js', browserStubs()).MinimsaahSearch;
+  ArticleBody = loadBrowserScript('assets/js/article-body.js', browserStubs()).MinimsaahArticleBody;
 });
 
 // ---- 1. sitemap helpers ----
@@ -593,6 +595,122 @@ describe('search.html UI', () => {
     assert.ok(!searchHtml.includes('type-chip'), 'no type-chip class reference');
   });
 });
+
+// ---- 7a. mobile search access ----
+describe('mobile search access', () => {
+  const pages = [
+    'index.html', 'search.html', 'article.html', 'video.html', 'documentary.html',
+    'event.html', 'articles.html', 'videos.html', 'documentaries.html',
+  ];
+
+  it('every public nav keeps the search trigger visible on mobile', () => {
+    for (const rel of pages) {
+      const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      const m = html.match(/<button id="search-trigger"[^>]*class="([^"]*)"/);
+      assert.ok(m, `${rel}: search trigger present`);
+      const cls = m[1];
+      assert.ok(/(^|\s)flex(\s|$)/.test(cls), `${rel}: trigger uses flex`);
+      assert.ok(!/(^|\s)hidden(\s|$)/.test(cls), `${rel}: trigger is not hidden by default`);
+      assert.ok(/(^|\s)w-12(\s|$)/.test(cls), `${rel}: 48px mobile touch target`);
+    }
+  });
+
+  it('search.html has no mobile-only display override', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'search.html'), 'utf8');
+    assert.ok(!html.includes('#search-trigger{display:flex !important;}'), 'override removed');
+  });
+
+  it('mobile nav spacer does not compete with the trigger', () => {
+    for (const rel of pages) {
+      const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert.ok(!html.includes('pointer-events-none" aria-hidden="true"></div>\n</nav>'), `${rel}: no mobile spacer`);
+    }
+  });
+});
+
+// ---- 7b. inline article images ----
+describe('article body renderer', () => {
+  it('renders plain lines as escaped paragraphs', () => {
+    const html = ArticleBody.render('Hello <script>alert(1)</script>\nSecond line');
+    assert.ok(html.includes('<p>Hello &lt;script&gt;alert(1)&lt;/script&gt;</p>'));
+    assert.ok(html.includes('<p>Second line</p>'));
+    assert.ok(!html.includes('<script>'), 'no raw script tag');
+  });
+
+  it('renders whole-line image tokens as figures with escaped captions', () => {
+    const html = ArticleBody.render('Before\n![Ghana <b>fans</b>](https://example.com/a.jpg)\nAfter');
+    assert.ok(html.includes('<figure class="article-figure">'));
+    assert.ok(html.includes('src="https://example.com/a.jpg"'));
+    assert.ok(html.includes('alt="Ghana &lt;b&gt;fans&lt;/b&gt;"'));
+    assert.ok(html.includes('<figcaption>Ghana &lt;b&gt;fans&lt;/b&gt;</figcaption>'));
+    assert.ok(html.indexOf('<p>Before</p>') < html.indexOf('<figure'));
+    assert.ok(html.indexOf('<figure') < html.indexOf('<p>After</p>'));
+  });
+
+  it('accepts root-relative images and empty captions', () => {
+    const relative = ArticleBody.render('![Team](/assets/img/a.jpg)');
+    assert.ok(relative.includes('src="/assets/img/a.jpg"'));
+    const noCaption = ArticleBody.render('![](https://example.com/a.jpg)');
+    assert.ok(noCaption.includes('alt=""'));
+    assert.ok(!noCaption.includes('<figcaption>'));
+  });
+
+  it('accepts URLs with balanced parentheses', () => {
+    const html = ArticleBody.render('![Crowd](https://upload.wikimedia.org/a_(1).jpg)');
+    assert.ok(html.includes('src="https://upload.wikimedia.org/a_(1).jpg"'));
+  });
+
+  it('rejects URLs with whitespace', () => {
+    assert.equal(ArticleBody.cleanUrl('https://example.com/a b.jpg'), '');
+    const html = ArticleBody.render('![Crowd](https://example.com/a b.jpg)');
+    assert.ok(!html.includes('<figure'));
+  });
+
+  it('rejects unsafe image URLs instead of rendering them', () => {
+    for (const bad of [
+      '![x](javascript:alert(1))',
+      '![x](data:text/html;base64,AAAA)',
+      '![x](//evil.example/a.jpg)',
+    ]) {
+      const html = ArticleBody.render(bad);
+      assert.ok(!html.includes('<img'), `no img for ${bad}`);
+      assert.ok(!html.includes('src='), `no src for ${bad}`);
+    }
+  });
+
+  it('only treats a whole line as an image', () => {
+    const html = ArticleBody.render('Text before ![x](https://example.com/a.jpg) after');
+    assert.ok(!html.includes('<figure'));
+    assert.ok(html.includes('!['), 'token stays as text');
+  });
+
+  it('parse returns ordered paragraph/image blocks and skips blank lines', () => {
+    const blocks = ArticleBody.parse('One\n![Cap](https://e.com/a.jpg)\n\nTwo');
+    assert.deepEqual(blocks.map((b) => b.type), ['paragraph', 'image', 'paragraph']);
+    assert.equal(blocks[1].caption, 'Cap');
+  });
+
+  it('renders an empty state for an empty body', () => {
+    assert.ok(ArticleBody.render('').includes('No content.'));
+  });
+
+  it('article page loads the shared renderer and styles', () => {
+    const t = fs.readFileSync(path.join(ROOT, 'article.html'), 'utf8');
+    assert.ok(t.includes('/assets/js/article-body.js'), 'renderer script');
+    assert.ok(t.includes('/assets/css/article-body.css'), 'figure styles');
+    assert.ok(t.includes('MinimsaahArticleBody'), 'renderer used');
+    assert.ok(t.includes('article-body--editorial'), 'editorial figure bleed');
+  });
+
+  it('admin article form offers upload, insertion and preview', () => {
+    const t = fs.readFileSync(path.join(ROOT, 'admin/article-form.html'), 'utf8');
+    assert.ok(t.includes('id="inline-file"'), 'upload input');
+    assert.ok(t.includes('id="inline-insert"'), 'insert button');
+    assert.ok(t.includes('id="body-preview"'), 'body preview');
+    assert.ok(t.includes('/assets/js/article-body.js'), 'preview renderer');
+  });
+});
+
 
 // ---- 8a. media.js loading + admin publish guards ----
 describe('media wiring and admin guards', () => {

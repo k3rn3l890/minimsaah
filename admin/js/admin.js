@@ -363,8 +363,9 @@
     var sb = supa();
     if (!sb) throw new Error('Supabase not configured — set Vercel env SUPABASE_URL / SUPABASE_ANON_KEY and redeploy');
     if (!file) throw new Error('No file selected');
-    // Max 5 uploads per 10 minutes per browser. Stops batch spam.
-    if (!budget('upload', 5, 10 * 60 * 1000)) throw new Error('Slow down. Too many uploads — wait a bit.');
+    // Max 10 uploads per 10 minutes per browser. Stops batch spam while
+    // leaving room for a cover plus several inline article images.
+    if (!budget('upload', 10, 10 * 60 * 1000)) throw new Error('Slow down. Too many uploads — wait a bit.');
     if (opts && opts.imagesOnly) {
       var mime = file.type || '';
       var imgExt = (file.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
