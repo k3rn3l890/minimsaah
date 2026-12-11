@@ -342,6 +342,12 @@
   // spoofable; SVG excluded (public bucket + XML scriptability = stored XSS).
   var IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif'];
   var IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+  // Editorial delivery: longest edge is capped and big photos are re-encoded
+  // before upload. Animated GIFs stay untouched so animation survives.
+  var IMAGE_MAX_EDGE = 2000;
+  var IMAGE_MAX_PIXELS = 50 * 1000 * 1000;
+  var IMAGE_REENCODE_BYTES = 900 * 1024;
+  var IMAGE_QUALITY = 0.86;
   // Media-library gate (NOT imagesOnly): images + video + documents stay
   // allowed, but active content is denied even when MIME is spoofed.
   var LIBRARY_VIDEO_EXTS = ['.mp4', '.webm', '.mov', '.m4v', '.ogg'];
@@ -359,6 +365,112 @@
     var cap = isVid ? LIBRARY_VIDEO_MAX_BYTES : IMAGE_MAX_BYTES;
     if (file.size > cap) throw new Error('File too large (max ' + (isVid ? '50 MB' : '8 MB') + ')');
   }
+  function imageExt(name) {
+    return (String(name || '').match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+  }
+
+  // Decode a local File just far enough to learn its natural size. Same-origin
+  // object URLs make this safe and canvas-free until we actually resize.
+  function readImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (typeof Image === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
+        reject(new Error('This browser cannot read image sizes'));
+        return;
+      }
+      var objectUrl = URL.createObjectURL(file);
+      var img = new Image();
+      var settled = false;
+      function finish(fn, value) {
+        if (settled) return;
+        settled = true;
+        try { URL.revokeObjectURL(objectUrl); } catch (e) {}
+        fn(value);
+      }
+      img.onload = function () { finish(resolve, img); };
+      img.onerror = function () { finish(reject, new Error('Could not read that image file')); };
+      img.src = objectUrl;
+    });
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise(function (resolve) {
+      try {
+        canvas.toBlob(function (blob) { resolve(blob || null); }, type, quality);
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  // Best-effort editorial optimization before a byte leaves the browser:
+  // cap the longest edge, re-encode large photos as WebP when supported, and
+  // always return real dimensions. GIFs and already-small images pass through
+  // untouched apart from their measured size. Never blocks the hard 8 MB gate.
+  async function optimizeImage(file, opts) {
+    opts = opts || {};
+    if (!file || (file.type || '').indexOf('image/') !== 0) {
+      return { file: file, width: null, height: null, optimized: false };
+    }
+    var img;
+    try { img = await readImageFile(file); }
+    catch (e) { return { file: file, width: null, height: null, optimized: false, unreadable: true }; }
+    var width = img.naturalWidth || img.width || 0;
+    var height = img.naturalHeight || img.height || 0;
+    if (!width || !height) return { file: file, width: null, height: null, optimized: false, unreadable: true };
+    if (width * height > (opts.maxPixels || IMAGE_MAX_PIXELS)) {
+      throw new Error('Image dimensions are too large — use a smaller file');
+    }
+    var ext = imageExt(file.name);
+    if (file.type === 'image/gif' || ext === '.gif') {
+      return { file: file, width: width, height: height, optimized: false, animated: true };
+    }
+    var maxEdge = opts.maxEdge || IMAGE_MAX_EDGE;
+    var scale = Math.min(1, maxEdge / Math.max(width, height));
+    var targetWidth = Math.max(1, Math.round(width * scale));
+    var targetHeight = Math.max(1, Math.round(height * scale));
+    var resized = targetWidth !== width || targetHeight !== height;
+    var shouldEncode = resized || file.size > (opts.reencodeBytes || IMAGE_REENCODE_BYTES);
+    if (!shouldEncode || typeof document === 'undefined') {
+      return { file: file, width: width, height: height, optimized: false };
+    }
+    var canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return { file: file, width: width, height: height, optimized: false };
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    try { ctx.drawImage(img, 0, 0, targetWidth, targetHeight); }
+    catch (e) { return { file: file, width: width, height: height, optimized: false }; }
+    var quality = opts.quality || IMAGE_QUALITY;
+    var blob = await canvasToBlob(canvas, 'image/webp', quality);
+    if (!blob) blob = await canvasToBlob(canvas, file.type === 'image/png' ? 'image/png' : 'image/jpeg', quality);
+    if (!blob) return { file: file, width: width, height: height, optimized: false };
+    // Re-encoding can grow a small image; keep the original in that case.
+    if (!resized && blob.size >= file.size) {
+      return { file: file, width: width, height: height, optimized: false };
+    }
+    var outType = blob.type || 'image/webp';
+    var outExt = outType === 'image/png' ? '.png' : (outType === 'image/jpeg' ? '.jpg' : '.webp');
+    var base = String(file.name || 'image')
+      .replace(/\.[a-z0-9]+$/i, '')
+      .replace(/[^\w.-]+/g, '-')
+      .slice(0, 80) || 'image';
+    var out;
+    try {
+      out = new File([blob], base + outExt, { type: outType, lastModified: Date.now() });
+    } catch (e) {
+      out = blob;
+      try { out.name = base + outExt; } catch (e2) {}
+    }
+    return {
+      file: out,
+      width: targetWidth,
+      height: targetHeight,
+      originalWidth: width,
+      originalHeight: height,
+      optimized: true,
+    };
+  }
+
   async function supaUpload(file, meta, opts) {
     var sb = supa();
     if (!sb) throw new Error('Supabase not configured — set Vercel env SUPABASE_URL / SUPABASE_ANON_KEY and redeploy');
@@ -366,15 +478,28 @@
     // Max 10 uploads per 10 minutes per browser. Stops batch spam while
     // leaving room for a cover plus several inline article images.
     if (!budget('upload', 10, 10 * 60 * 1000)) throw new Error('Slow down. Too many uploads — wait a bit.');
+    var originalName = file.name || 'upload';
+    var dims = null;
     if (opts && opts.imagesOnly) {
       var mime = file.type || '';
-      var imgExt = (file.name.match(/\.[a-z0-9]+$/i) || [''])[0].toLowerCase();
+      var imgExt = imageExt(file.name);
       if (mime.indexOf('image/') !== 0 || IMAGE_EXTS.indexOf(imgExt) === -1) {
         throw new Error('Only image files are allowed (JPG, PNG, GIF, WebP, AVIF)');
       }
       if (file.size > IMAGE_MAX_BYTES) throw new Error('Image too large (max 8 MB)');
+      if (opts.optimize !== false) {
+        dims = await optimizeImage(file, opts);
+        file = dims.file;
+      }
     }
-    if (opts && opts.library) checkLibraryFile(file);
+    if (opts && opts.library) {
+      checkLibraryFile(file);
+      if (file.type.indexOf('image/') === 0 && opts.optimize !== false) {
+        dims = await optimizeImage(file, opts);
+        file = dims.file;
+        checkLibraryFile(file);
+      }
+    }
     // Identity from the live session only (never the localStorage fallback).
     // The media-row RLS binds uploader_id to auth.uid(), so a forged id
     // fails at the database even if this code is bypassed.
@@ -385,15 +510,17 @@
     // against the same caps and audit-logs the attempt with staff identity.
     // Localhost dev skips it (no API base there); every hosted host enforces.
     if (!isLocalhost()) await approveUpload(sess, file, opts);
-    var ext = (file.name.match(/\.[a-z0-9]+$/i) || [''])[0];
+    var ext = imageExt(file.name);
     var filename = cuid() + ext;
     var up = await sb.storage.from('minimsaah-media').upload(filename, file, { contentType: file.type, upsert: false });
     if (up.error) throw new Error(up.error.message);
     var url = sb.storage.from('minimsaah-media').getPublicUrl(filename).data.publicUrl;
     var type = file.type.indexOf('image/') === 0 ? 'IMAGE' : (file.type.indexOf('video/') === 0 ? 'VIDEO' : 'DOCUMENT');
-    var ins = await sb.from('media').insert({ id: cuid(), filename: filename, original_name: file.name, mime_type: (file.type || 'application/octet-stream'), size: file.size, url: url, alt: (meta && meta.alt) || null, caption: (meta && meta.caption) || null, type: type, uploader_id: uid });
+    var width = (dims && dims.width) || (meta && meta.width) || null;
+    var height = (dims && dims.height) || (meta && meta.height) || null;
+    var ins = await sb.from('media').insert({ id: cuid(), filename: filename, original_name: originalName, mime_type: (file.type || 'application/octet-stream'), size: file.size, url: url, alt: (meta && meta.alt) || null, caption: (meta && meta.caption) || null, width: width, height: height, type: type, uploader_id: uid });
     if (ins.error) throw new Error(ins.error.message);
-    return { url: url, filename: filename };
+    return { url: url, filename: filename, width: width, height: height };
   }
 
   // Upload gate call: POST /api/upload-approve before any Storage write.
@@ -669,5 +796,7 @@
     supaOne: supaOne,
     supaSave: supaSave,
     supaUpload: supaUpload,
+    optimizeImage: optimizeImage,
+    imageExt: imageExt,
   };
 })(window);

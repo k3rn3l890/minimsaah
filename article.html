@@ -164,7 +164,7 @@
         bodyHtml=(a.body||'').split('\n').map(function(p){ p=p.trim(); return p? '<p>'+esc(p)+'</p>':''; }).join('');
       }
       body.innerHTML=bodyHtml || '<p class="text-gray-500">No content.</p>';
-      try { if (window.MinimsaahMedia) window.MinimsaahMedia.hydrate(body); } catch (e) {}
+      try { if (window.MinimsaahArticleBody) window.MinimsaahArticleBody.hydrate(body); } catch (e) {}
       // tags
       L.renderTags(a.tags);
       L.setPageState('content');

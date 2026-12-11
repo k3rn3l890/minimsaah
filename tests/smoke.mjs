@@ -637,14 +637,63 @@ describe('article body renderer', () => {
     assert.ok(!html.includes('<script>'), 'no raw script tag');
   });
 
-  it('renders whole-line image tokens as figures with escaped captions', () => {
+  it('keeps legacy whole-line tokens: caption doubles as alt text', () => {
     const html = ArticleBody.render('Before\n![Ghana <b>fans</b>](https://example.com/a.jpg)\nAfter');
     assert.ok(html.includes('<figure class="article-figure">'));
     assert.ok(html.includes('src="https://example.com/a.jpg"'));
     assert.ok(html.includes('alt="Ghana &lt;b&gt;fans&lt;/b&gt;"'));
-    assert.ok(html.includes('<figcaption>Ghana &lt;b&gt;fans&lt;/b&gt;</figcaption>'));
+    assert.ok(html.includes('article-figure-label">Fig. 01</span> Ghana &lt;b&gt;fans&lt;/b&gt;'));
+    assert.ok(html.includes('width="1200" height="675"'), 'legacy fallback reserves a ratio');
+    assert.ok(!html.includes('is-ratio-locked'), 'legacy tokens keep intrinsic sizing');
     assert.ok(html.indexOf('<p>Before</p>') < html.indexOf('<figure'));
     assert.ok(html.indexOf('<figure') < html.indexOf('<p>After</p>'));
+  });
+
+  it('separates alt text from an optional visible caption', () => {
+    const html = ArticleBody.render('![Ghana fans](https://example.com/a.jpg "Fans at the stadium")');
+    assert.ok(html.includes('alt="Ghana fans"'));
+    assert.ok(html.includes('Fans at the stadium'));
+    assert.ok(!html.includes('alt="Fans at the stadium"'), 'caption is not reused as alt');
+  });
+
+  it('suppresses the caption when the title is present but empty', () => {
+    const html = ArticleBody.render('![Alt only](https://example.com/a.jpg "")');
+    assert.ok(html.includes('alt="Alt only"'));
+    assert.ok(!html.includes('<figcaption>'));
+  });
+
+  it('uses stored dimensions for exact layout reservation', () => {
+    const html = ArticleBody.render('![Wide](https://example.com/a.jpg "Wide"){width=1600 height=900}');
+    assert.ok(html.includes('width="1600" height="900"'));
+    assert.ok(html.includes('loading="lazy"'));
+    assert.ok(html.includes('decoding="async"'));
+    assert.ok(html.includes('is-ratio-locked'), 'frame reserves the declared ratio');
+    assert.ok(html.includes('aspect-ratio:1600 / 900'), 'ratio is locked inline');
+  });
+
+  it('classifies tall images as portrait and reserves their real ratio', () => {
+    const html = ArticleBody.render('![Tall](https://example.com/a.jpg "Tall"){width=800 height=1200}');
+    assert.ok(html.includes('article-figure--portrait'));
+    assert.ok(html.includes('width="800" height="1200"'));
+  });
+
+  it('falls back safely when dimensions are missing or invalid', () => {
+    const missing = ArticleBody.render('![A](https://example.com/a.jpg "A")');
+    assert.ok(missing.includes('width="1200" height="675"'));
+    const invalid = ArticleBody.render('![A](https://example.com/a.jpg "A"){width=999999 height=-2}');
+    assert.ok(invalid.includes('width="1200" height="675"'));
+    assert.ok(!invalid.includes('is-ratio-locked'), 'invalid dimensions do not lock a fake ratio');
+  });
+
+  it('numbers figures in document order', () => {
+    const html = ArticleBody.render([
+      '![One](https://example.com/1.jpg)',
+      '![Two](https://example.com/2.jpg "Second")',
+      '![Three](https://example.com/3.jpg)',
+    ].join('\n'));
+    assert.ok(html.includes('Fig. 01'));
+    assert.ok(html.includes('Fig. 02'));
+    assert.ok(html.includes('Fig. 03'));
   });
 
   it('accepts root-relative images and empty captions', () => {
@@ -688,6 +737,90 @@ describe('article body renderer', () => {
     const blocks = ArticleBody.parse('One\n![Cap](https://e.com/a.jpg)\n\nTwo');
     assert.deepEqual(blocks.map((b) => b.type), ['paragraph', 'image', 'paragraph']);
     assert.equal(blocks[1].caption, 'Cap');
+    assert.equal(blocks[1].lineIndex, 1);
+  });
+
+  it('serializes a figure token with alt, caption, dimensions and escapes', () => {
+    const token = ArticleBody.serializeFigure({
+      alt: 'A "quoted" [alt]',
+      caption: 'Caption with "quotes"',
+      url: 'https://example.com/a_(1).jpg',
+      width: 800,
+      height: 600,
+      hasCaption: true,
+    });
+    const parsed = ArticleBody.parseFigureLine(token);
+    assert.equal(parsed.alt, 'A "quoted" [alt]');
+    assert.equal(parsed.caption, 'Caption with "quotes"');
+    assert.equal(parsed.url, 'https://example.com/a_(1).jpg');
+    assert.equal(parsed.width, 800);
+    assert.equal(parsed.height, 600);
+  });
+
+  it('serializes a caption-free new figure without reusing alt as caption', () => {
+    const token = ArticleBody.serializeFigure({
+      alt: 'Alt only',
+      caption: '',
+      url: 'https://example.com/a.jpg',
+      width: 800,
+      height: 600,
+      hasCaption: false,
+    });
+    const parsed = ArticleBody.parseFigureLine(token);
+    assert.equal(parsed.alt, 'Alt only');
+    assert.equal(parsed.caption, '');
+    assert.equal(parsed.hasCaption, true, 'empty title is deliberate');
+  });
+
+  it('updateFigure patches one line and keeps the rest of the body intact', () => {
+    const body = 'Intro\n![Old](https://e.com/a.jpg)\nOutro';
+    const next = ArticleBody.updateFigure(body, 0, { alt: 'New alt', caption: 'New cap', width: 1000, height: 500, hasCaption: true });
+    assert.equal(next.split('\n')[0], 'Intro');
+    assert.equal(next.split('\n')[2], 'Outro');
+    assert.ok(next.split('\n')[1].includes('![New alt]'));
+    assert.ok(next.split('\n')[1].includes('"New cap"'));
+    assert.ok(next.split('\n')[1].includes('{width=1000 height=500}'));
+  });
+
+  it('moveFigure moves a figure one content line at a time', () => {
+    const body = 'Intro\n![One](https://e.com/1.jpg)\nMiddle\n![Two](https://e.com/2.jpg)\nOutro';
+    const down = ArticleBody.moveFigure(body, 0, 1);
+    assert.ok(down.indexOf('Middle') < down.indexOf('![One]'));
+    const up = ArticleBody.moveFigure(body, 0, -1);
+    assert.ok(up.indexOf('![One]') < up.indexOf('Intro'));
+  });
+
+  it('removeFigure deletes the line and collapses one blank gap', () => {
+    const body = 'Intro\n\n![One](https://e.com/1.jpg)\n\nOutro';
+    const next = ArticleBody.removeFigure(body, 0);
+    assert.ok(!next.includes('![One]'));
+    assert.ok(next.includes('Intro\n\nOutro'), 'one gap kept, no double blank');
+  });
+
+  it('hydrate marks a failed image broken without collapsing the frame', () => {
+    const status = { hidden: true };
+    const fig = {
+      classes: [],
+      classList: { add(c) { this.owner.classes.push(c); } },
+      querySelector() { return status; },
+    };
+    fig.classList.owner = fig;
+    let errorHandler = null;
+    const img = {
+      attrs: {},
+      getAttribute(k) { return this.attrs[k] || null; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      closest(sel) { return sel === '.article-figure' ? fig : null; },
+      addEventListener(ev, cb) { if (ev === 'error') errorHandler = cb; },
+      complete: true,
+      naturalWidth: 0,
+    };
+    const scope = { querySelectorAll() { return [img]; } };
+    assert.equal(ArticleBody.hydrate(scope), 1);
+    assert.ok(fig.classes.includes('is-broken'));
+    assert.equal(status.hidden, false);
+    assert.equal(ArticleBody.hydrate(scope), 0, 'wiring is idempotent');
+    assert.equal(typeof errorHandler, 'function');
   });
 
   it('renders an empty state for an empty body', () => {
@@ -699,7 +832,17 @@ describe('article body renderer', () => {
     assert.ok(t.includes('/assets/js/article-body.js'), 'renderer script');
     assert.ok(t.includes('/assets/css/article-body.css'), 'figure styles');
     assert.ok(t.includes('MinimsaahArticleBody'), 'renderer used');
+    assert.ok(t.includes('MinimsaahArticleBody.hydrate'), 'body figures use the inline fallback');
     assert.ok(t.includes('article-body--editorial'), 'editorial figure bleed');
+  });
+
+  it('figure styles reserve ratios, center portraits and drop decoration', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'assets/css/article-body.css'), 'utf8');
+    assert.ok(css.includes('article-figure--portrait'), 'portrait treatment');
+    assert.ok(css.includes('is-ratio-locked'), 'declared ratio reservation');
+    assert.ok(css.includes('is-broken'), 'neutral broken state');
+    assert.ok(!css.includes('scale(1.02)'), 'no hover zoom');
+    assert.ok(!css.includes("figcaption::before"), 'no decorative side stripe');
   });
 
   it('admin article form offers upload, insertion and preview', () => {
@@ -766,6 +909,59 @@ describe('media wiring and admin guards', () => {
       M.coverIssue({ thumbnail: 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg' }),
       'demo-thumbnail'
     );
+  });
+
+  it('media audit reads article bodies and flags figure metadata', async () => {
+    const audit = await import('../scripts/audit-media.mjs');
+    const AB = audit.loadArticleBody();
+    assert.equal(AB.FIGURE_LIMIT, 30, 'shared figure cap');
+    const good = audit.auditInlineFigures(
+      AB,
+      '![Alt](https://e.com/a.jpg "Cap"){width=800 height=600}'
+    );
+    assert.equal(good.figures.length, 1);
+    assert.deepEqual(good.issues, []);
+
+    const missingAlt = audit.auditInlineFigures(
+      AB,
+      '![](https://e.com/a.jpg "Cap"){width=800 height=600}'
+    );
+    assert.equal(missingAlt.issues[0].reason, 'missing-inline-alt');
+
+    const missingSize = audit.auditInlineFigures(AB, '![Alt](https://e.com/a.jpg "Cap")');
+    assert.equal(missingSize.issues[0].reason, 'missing-inline-size');
+
+    const unsafe = audit.auditInlineFigures(AB, '![Alt](javascript:alert(1))');
+    assert.equal(unsafe.issues[0].reason, 'unsafe-inline-url');
+
+    const tooMany = audit.auditInlineFigures(
+      AB,
+      Array.from({ length: 31 }, (_, i) => `![A${i}](https://e.com/${i}.jpg "C"){width=10 height=10}`).join('\n')
+    );
+    assert.equal(tooMany.issues[0].reason, 'too-many-inline-figures');
+  });
+
+  it('admin article form manages alt, captions, dimensions and figure order', () => {
+    const t = fs.readFileSync(path.join(ROOT, 'admin/article-form.html'), 'utf8');
+    for (const id of ['inline-alt', 'inline-caption', 'inline-url', 'inline-dims', 'inline-figures', 'inline-cancel']) {
+      assert.ok(t.includes(`id="${id}"`), `missing #${id}`);
+    }
+    assert.ok(t.includes('serializeFigure'), 'writes the extended figure token');
+    assert.ok(t.includes('listFigures'), 'reads figures back');
+    assert.ok(t.includes('moveFigure'), 'reorders figures');
+    assert.ok(t.includes('removeFigure'), 'removes figures');
+    assert.ok(t.includes('bodyFigures'), 'validates figures before save');
+    assert.ok(t.includes("cStatus.value==='PUBLISHED'"), 'publish-only figure guards');
+  });
+
+  it('admin upload measures images, caps delivery size and stores dimensions', () => {
+    const js = fs.readFileSync(path.join(ROOT, 'admin/js/admin.js'), 'utf8');
+    assert.ok(js.includes('async function optimizeImage'), 'optimizer exists');
+    assert.ok(js.includes('IMAGE_MAX_EDGE = 2000'), 'longest edge capped');
+    assert.ok(js.includes('IMAGE_MAX_PIXELS'), 'decode bomb guard');
+    assert.ok(js.includes('width: width, height: height'), 'media rows store dimensions');
+    assert.ok(js.includes('optimizeImage: optimizeImage'), 'optimizer exposed for admin pages');
+    assert.ok(js.includes('IMAGE_MAX_BYTES = 8 * 1024 * 1024'), 'hard 8 MB cap unchanged');
   });
 });
 

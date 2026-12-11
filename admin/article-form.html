@@ -55,26 +55,39 @@
     <div class="bg-[#050505] border border-white/10 rounded-sm p-3 md:p-4 space-y-3">
       <div>
         <span class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Inline images</span>
-        <p class="text-[11px] font-mono text-gray-600 mt-1 leading-relaxed">Upload a photo, add a caption, then insert it at the cursor. The body stores it as <span class="text-gray-400">![caption](url)</span> on its own line — repeat for as many images as the story needs.</p>
+        <p class="text-[11px] font-mono text-gray-600 mt-1 leading-relaxed">Upload a photo, describe it for screen readers, add an optional caption, then insert it at the cursor. The body stores one figure line on its own line — repeat for as many images as the story needs.</p>
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label for="inline-caption" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Caption / alt text *</label>
-          <input id="inline-caption" maxlength="300" placeholder="Kotoko fans fill the stadium" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+          <label for="inline-alt" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Alt text *</label>
+          <input id="inline-alt" maxlength="300" placeholder="Kotoko fans fill the stadium" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
         </div>
         <div>
-          <label for="inline-url" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Image URL</label>
-          <input id="inline-url" placeholder="https://..." class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+          <label for="inline-caption" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Caption (optional)</label>
+          <input id="inline-caption" maxlength="300" placeholder="Shown under the image" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
         </div>
+      </div>
+      <div>
+        <label for="inline-url" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Image URL</label>
+        <input id="inline-url" placeholder="https://..." class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <label class="bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-mono tracking-widest uppercase cursor-pointer hover:bg-white/10 rounded-sm touch-manipulation">Upload image<input id="inline-file" type="file" accept="image/*" class="hidden"></label>
         <button type="button" id="inline-insert" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-4 py-2.5 rounded-sm touch-manipulation">Insert into article</button>
+        <button type="button" id="inline-cancel" class="hidden bg-white/5 border border-white/10 text-white text-xs font-mono tracking-widest uppercase px-4 py-2.5 rounded-sm touch-manipulation">Cancel edit</button>
         <a href="/admin/media.html" target="_blank" rel="noopener" class="text-[11px] font-mono text-gray-500 underline decoration-white/20 hover:text-white">Browse media library</a>
         <span id="inline-status" role="status" aria-live="polite" class="text-[11px] font-mono text-gray-500"></span>
       </div>
+      <p id="inline-dims" class="text-[10px] font-mono text-gray-600">Size is detected from the image and reserved in the article to prevent layout shift.</p>
       <div id="inline-preview-wrap" class="hidden">
-        <img id="inline-preview" src="" alt="" class="max-h-40 w-auto border border-white/10 rounded-sm">
+        <img id="inline-preview" alt="" class="max-h-40 w-auto border border-white/10 rounded-sm">
+      </div>
+      <div class="border-t border-white/10 pt-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Figures in this article</span>
+          <span id="inline-figure-count" class="text-[10px] font-mono text-gray-600">0 / 30</span>
+        </div>
+        <div id="inline-figures" class="space-y-2"></div>
       </div>
       <details id="body-preview-details" class="border-t border-white/10 pt-3">
         <summary class="cursor-pointer text-[11px] font-mono tracking-widest uppercase text-gray-400 hover:text-white">Preview article body</summary>
@@ -149,19 +162,31 @@
     }catch(ex){ Admin.toast(ex.message,'error'); }
   });
 
-  // Inline images: upload, preview, insert at cursor as ![caption](url)
+  // Inline images: optimize/upload, capture dimensions, insert or update one
+  // figure line, and keep an ordered list of figures in the article.
   var bodyEl=document.getElementById('body');
+  var inlineAlt=document.getElementById('inline-alt');
   var inlineCaption=document.getElementById('inline-caption');
   var inlineUrl=document.getElementById('inline-url');
   var inlineFile=document.getElementById('inline-file');
   var inlineInsert=document.getElementById('inline-insert');
+  var inlineCancel=document.getElementById('inline-cancel');
   var inlineStatus=document.getElementById('inline-status');
+  var inlineDimsEl=document.getElementById('inline-dims');
   var inlinePreviewWrap=document.getElementById('inline-preview-wrap');
   var inlinePreview=document.getElementById('inline-preview');
+  var inlineFigures=document.getElementById('inline-figures');
+  var inlineFigureCount=document.getElementById('inline-figure-count');
   var bodyPreviewDetails=document.getElementById('body-preview-details');
   var bodyPreview=document.getElementById('body-preview');
   var previewTimer=null;
+  var figuresTimer=null;
+  var urlPreviewTimer=null;
+  var inlineDims={ width:null, height:null };
+  var inlineEditing=-1;
+  var FIGURE_LIMIT=(window.MinimsaahArticleBody&&window.MinimsaahArticleBody.FIGURE_LIMIT)||30;
 
+  function pad2(n){ return n<10 ? '0'+n : String(n); }
   function inlineCleanUrl(url){
     try{
       if(window.MinimsaahArticleBody) return window.MinimsaahArticleBody.cleanUrl(url);
@@ -170,6 +195,16 @@
     if(/^https:\/\//i.test(v)) return v;
     if(v.charAt(0)==='/'&&v.charAt(1)!=='/') return v;
     return '';
+  }
+  function setInlineDims(width, height, message){
+    var w=parseInt(width,10), h=parseInt(height,10);
+    if(w>0&&h>0&&w<=20000&&h<=20000){
+      inlineDims={ width:w, height:h };
+      inlineDimsEl.textContent=w+' × '+h+' px — the article reserves this ratio.';
+    } else {
+      inlineDims={ width:null, height:null };
+      inlineDimsEl.textContent=message||'Size unknown. Publishing needs a real width and height.';
+    }
   }
   function setInlinePreview(url){
     var clean=inlineCleanUrl(url);
@@ -181,6 +216,16 @@
       inlinePreviewWrap.classList.add('hidden');
     }
   }
+  function resolveRemoteDims(url){
+    return new Promise(function(resolve){
+      var img=new Image();
+      var done=false;
+      var timer=setTimeout(function(){ if(done)return; done=true; img.src=''; resolve(null); },4000);
+      img.onload=function(){ if(done)return; done=true; clearTimeout(timer); resolve({ width:img.naturalWidth, height:img.naturalHeight }); };
+      img.onerror=function(){ if(done)return; done=true; clearTimeout(timer); resolve(null); };
+      img.src=url;
+    });
+  }
   function renderBodyPreview(){
     if(!bodyPreview) return;
     var html='';
@@ -188,60 +233,216 @@
       if(window.MinimsaahArticleBody) html=window.MinimsaahArticleBody.render(bodyEl.value||'');
     }catch(e){}
     bodyPreview.innerHTML=html || '<p class="text-gray-500">No content.</p>';
-    try{ if(window.MinimsaahMedia) window.MinimsaahMedia.hydrate(bodyPreview); }catch(e){}
+    try{ if(window.MinimsaahArticleBody) window.MinimsaahArticleBody.hydrate(bodyPreview); }catch(e){}
   }
   function scheduleBodyPreview(){
     if(!bodyPreviewDetails||!bodyPreviewDetails.open) return;
     clearTimeout(previewTimer);
     previewTimer=setTimeout(renderBodyPreview,150);
   }
-  inlineUrl.addEventListener('input', function(){ setInlinePreview(inlineUrl.value); });
-  bodyEl.addEventListener('input', scheduleBodyPreview);
+  function refreshFigures(){
+    if(!inlineFigures) return;
+    var figs=[];
+    try{
+      if(window.MinimsaahArticleBody) figs=window.MinimsaahArticleBody.listFigures(bodyEl.value||'');
+    }catch(e){}
+    inlineFigureCount.textContent=figs.length+' / '+FIGURE_LIMIT;
+    inlineFigures.textContent='';
+    if(!figs.length){
+      var empty=document.createElement('p');
+      empty.className='text-[11px] font-mono text-gray-600';
+      empty.textContent='No inline figures yet.';
+      inlineFigures.appendChild(empty);
+      return;
+    }
+    figs.forEach(function(fig, index){
+      var row=document.createElement('div');
+      row.className='flex items-center gap-2 border border-white/10 rounded-sm p-2 bg-white/[0.02]';
+
+      var thumb=document.createElement('img');
+      thumb.alt='';
+      thumb.width=56;
+      thumb.height=40;
+      thumb.loading='lazy';
+      thumb.className='w-14 h-10 object-cover rounded-sm bg-[#111] shrink-0';
+      if(fig.src) thumb.src=fig.src;
+      row.appendChild(thumb);
+
+      var meta=document.createElement('div');
+      meta.className='min-w-0 flex-1';
+      var head=document.createElement('p');
+      head.className='text-[10px] font-mono tracking-widest uppercase text-[#E63946]';
+      head.textContent='Fig. '+pad2(index+1)+(fig.width&&fig.height?' · '+fig.width+'×'+fig.height:' · size missing');
+      meta.appendChild(head);
+      var alt=document.createElement('p');
+      alt.className='text-xs text-gray-300 truncate';
+      alt.textContent=fig.alt||'No alt text';
+      meta.appendChild(alt);
+      if(fig.caption){
+        var cap=document.createElement('p');
+        cap.className='text-[11px] text-gray-500 truncate';
+        cap.textContent=fig.caption;
+        meta.appendChild(cap);
+      }
+      row.appendChild(meta);
+
+      var actions=document.createElement('div');
+      actions.className='flex items-center gap-1 shrink-0';
+      [['up','↑','Move figure up'],['down','↓','Move figure down'],['edit','Edit','Edit figure'],['remove','×','Remove figure']].forEach(function(def){
+        var btn=document.createElement('button');
+        btn.type='button';
+        btn.textContent=def[1];
+        btn.title=def[2];
+        btn.setAttribute('aria-label',def[2]);
+        btn.className='w-8 h-8 border border-white/10 rounded-sm text-xs text-gray-300 hover:bg-white/10 touch-manipulation';
+        btn.addEventListener('click', function(){ figureAction(def[0], fig, index); });
+        actions.appendChild(btn);
+      });
+      row.appendChild(actions);
+      inlineFigures.appendChild(row);
+    });
+  }
+  function figureAction(action, fig, index){
+    if(action==='up'||action==='down'){
+      bodyEl.value=window.MinimsaahArticleBody.moveFigure(bodyEl.value, index, action==='up'?-1:1);
+      refreshFigures(); scheduleBodyPreview();
+      return;
+    }
+    if(action==='remove'){
+      if(!window.confirm('Remove Fig. '+pad2(index+1)+' from the article?')) return;
+      bodyEl.value=window.MinimsaahArticleBody.removeFigure(bodyEl.value, index);
+      if(inlineEditing===index) resetInlineFields();
+      else if(inlineEditing>index) inlineEditing-=1;
+      inlineStatus.textContent='Figure removed.';
+      refreshFigures(); scheduleBodyPreview();
+      return;
+    }
+    inlineAlt.value=fig.alt||'';
+    inlineCaption.value=fig.caption||'';
+    inlineUrl.value=fig.url||fig.src||'';
+    setInlineDims(fig.width, fig.height, 'Size missing — reload the image or paste its URL to detect it.');
+    setInlinePreview(fig.src||fig.url);
+    inlineEditing=index;
+    inlineInsert.textContent='Update figure';
+    inlineCancel.classList.remove('hidden');
+    inlineStatus.textContent='Editing Fig. '+pad2(index+1)+'.';
+    inlineAlt.focus();
+  }
+  function resetInlineFields(){
+    inlineAlt.value='';
+    inlineCaption.value='';
+    inlineUrl.value='';
+    inlineEditing=-1;
+    inlineInsert.textContent='Insert into article';
+    inlineCancel.classList.add('hidden');
+    setInlineDims(null, null, 'Size is detected from the image and reserved in the article to prevent layout shift.');
+    inlinePreview.removeAttribute('src');
+    inlinePreviewWrap.classList.add('hidden');
+  }
+
+  inlinePreview.addEventListener('load', function(){
+    if(inlinePreview.naturalWidth&&inlinePreview.naturalHeight){
+      setInlineDims(inlinePreview.naturalWidth, inlinePreview.naturalHeight);
+    }
+  });
+  inlinePreview.addEventListener('error', function(){
+    if(inlinePreview.getAttribute('src')) setInlineDims(null, null, 'That image could not be loaded. Check the URL before publishing.');
+  });
+  inlineUrl.addEventListener('input', function(){
+    clearTimeout(urlPreviewTimer);
+    setInlineDims(null, null, 'Detecting image size…');
+    urlPreviewTimer=setTimeout(function(){ setInlinePreview(inlineUrl.value); },300);
+  });
+  bodyEl.addEventListener('input', function(){
+    clearTimeout(figuresTimer);
+    figuresTimer=setTimeout(refreshFigures,200);
+    scheduleBodyPreview();
+  });
   if(bodyPreviewDetails){
     bodyPreviewDetails.addEventListener('toggle', function(){
       if(bodyPreviewDetails.open) renderBodyPreview();
     });
   }
+  inlineCancel.addEventListener('click', function(){
+    resetInlineFields();
+    inlineStatus.textContent='Edit cancelled.';
+  });
   inlineFile.addEventListener('change', async function(e){
     var f=e.target.files[0];
     if(!f) return;
     try{
-      Admin.toast('Uploading image…');
+      Admin.toast('Optimizing and uploading image…');
       var data;
-      var meta={ alt: inlineCaption.value.trim(), caption: inlineCaption.value.trim() };
+      var meta={ alt: inlineAlt.value.trim(), caption: inlineCaption.value.trim() };
       if(Admin.useSupabase()){ data=await Admin.supaUpload(f, meta, { imagesOnly:true }); }
       else { var fd=new FormData(); fd.append('file', f); data=await Admin.request('/media/upload',{method:'POST',body:fd}); }
       inlineUrl.value=data.url;
+      setInlineDims(data.width, data.height, 'Detecting image size…');
       setInlinePreview(data.url);
-      inlineStatus.textContent='Uploaded. Add a caption, then insert.';
+      inlineStatus.textContent='Uploaded'+(data.width?' at '+data.width+' × '+data.height:'')+'. Add alt text, then insert.';
+      if(!inlineAlt.value.trim()) inlineAlt.focus();
       Admin.toast('Image uploaded');
     }catch(ex){ Admin.toast(ex.message,'error'); }
     finally { e.target.value=''; }
   });
-  inlineInsert.addEventListener('click', function(){
-    var caption=inlineCaption.value.trim();
+  inlineInsert.addEventListener('click', async function(){
+    if(!window.MinimsaahArticleBody) return;
+    if(inlineInsert.disabled) return;
+    var alt=inlineAlt.value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim();
+    var caption=inlineCaption.value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim();
     var url=inlineCleanUrl(inlineUrl.value);
-    if(!caption){ Admin.toast('Add a short caption / alt text first','error'); inlineCaption.focus(); return; }
+    if(!alt){ Admin.toast('Add alt text first — readers who cannot see the image need it','error'); inlineAlt.focus(); return; }
     if(!url){ Admin.toast('Image URL must start with https:// or /','error'); inlineUrl.focus(); return; }
-    caption=caption.replace(/[\[\]\r\n]+/g,' ').replace(/\s+/g,' ').trim();
-    var token='!['+caption+']('+url+')';
-    var start=typeof bodyEl.selectionStart==='number'?bodyEl.selectionStart:bodyEl.value.length;
-    var end=typeof bodyEl.selectionEnd==='number'?bodyEl.selectionEnd:start;
-    var before=bodyEl.value.slice(0,start);
-    var after=bodyEl.value.slice(end);
-    var prefix=(before && !/\n$/.test(before)) ? '\n' : '';
-    var suffix=(after && !/^\n/.test(after)) ? '\n' : '';
-    var insert=prefix+token+suffix;
-    bodyEl.value=before+insert+after;
-    var pos=before.length+insert.length;
-    try{ bodyEl.selectionStart=bodyEl.selectionEnd=pos; bodyEl.focus(); }catch(e){}
-    inlineStatus.textContent='Inserted into the body.';
-    Admin.toast('Image inserted');
+    var figs=window.MinimsaahArticleBody.listFigures(bodyEl.value||'');
+    if(inlineEditing<0&&figs.length>=FIGURE_LIMIT){
+      Admin.toast('This article already holds '+FIGURE_LIMIT+' inline figures','error');
+      return;
+    }
+    if(!inlineDims.width||!inlineDims.height){
+      inlineInsert.disabled=true;
+      inlineStatus.textContent='Checking image size…';
+      var measured=await resolveRemoteDims(url);
+      if(measured) setInlineDims(measured.width, measured.height);
+      inlineInsert.disabled=false;
+    }
+    var token=window.MinimsaahArticleBody.serializeFigure({
+      alt: alt,
+      caption: caption,
+      url: url,
+      width: inlineDims.width,
+      height: inlineDims.height,
+      hasCaption: true,
+    });
+    if(inlineEditing>=0){
+      bodyEl.value=window.MinimsaahArticleBody.updateFigure(bodyEl.value, inlineEditing, {
+        alt: alt, caption: caption, url: url,
+        width: inlineDims.width, height: inlineDims.height, hasCaption: true,
+      });
+      inlineStatus.textContent='Figure updated.';
+      Admin.toast('Figure updated');
+    } else {
+      var start=typeof bodyEl.selectionStart==='number'?bodyEl.selectionStart:bodyEl.value.length;
+      var end=typeof bodyEl.selectionEnd==='number'?bodyEl.selectionEnd:start;
+      var before=bodyEl.value.slice(0,start);
+      var after=bodyEl.value.slice(end);
+      var prefix=(before && !/\n$/.test(before)) ? '\n' : '';
+      var suffix=(after && !/^\n/.test(after)) ? '\n' : '';
+      var insert=prefix+token+suffix;
+      bodyEl.value=before+insert+after;
+      var pos=before.length+insert.length;
+      try{ bodyEl.selectionStart=bodyEl.selectionEnd=pos; bodyEl.focus(); }catch(e){}
+      inlineStatus.textContent=inlineDims.width
+        ? 'Inserted with a reserved '+inlineDims.width+' × '+inlineDims.height+' ratio.'
+        : 'Inserted without a size. Publishing is blocked until the size is known.';
+      Admin.toast('Image inserted');
+    }
+    resetInlineFields();
+    refreshFigures();
     scheduleBodyPreview();
   });
-  // Enter in either inline field inserts the image instead of submitting the
+  // Enter in any inline field inserts the image instead of submitting the
   // whole article form.
-  [inlineCaption, inlineUrl].forEach(function(el){
+  [inlineAlt, inlineCaption, inlineUrl].forEach(function(el){
     el.addEventListener('keydown', function(e){
       if(e.key==='Enter'){ e.preventDefault(); inlineInsert.click(); }
     });
@@ -262,6 +463,7 @@
         document.getElementById('status').value=it.status||'DRAFT';
         document.getElementById('featured').checked=!!it.featured;
         autoSlug=false;
+        refreshFigures();
       }catch(e){ Admin.toast(e.message,'error'); }
     })();
   }
@@ -297,6 +499,21 @@
     if(!cCat.ok) return bad('category', cCat.message);
     var cStatus=Admin.cleanField(document.getElementById('status').value, { label:'Status', oneOf:['DRAFT','PUBLISHED','REVIEW','ARCHIVED'] });
     if(!cStatus.ok) return bad('status', cStatus.message);
+    // Inline figure guards: drafts may hold unfinished figures, but publishing
+    // requires a safe URL, real alt text and a reserved pixel size.
+    var bodyFigures=[];
+    try{ if(window.MinimsaahArticleBody) bodyFigures=window.MinimsaahArticleBody.listFigures(cBody.value); }catch(e){}
+    if(bodyFigures.length>FIGURE_LIMIT){
+      return bad('body', 'Articles can hold up to '+FIGURE_LIMIT+' inline figures. Remove '+(bodyFigures.length-FIGURE_LIMIT)+'.');
+    }
+    if(cStatus.value==='PUBLISHED'){
+      for(var fi=0; fi<bodyFigures.length; fi++){
+        var fig=bodyFigures[fi];
+        if(!fig.src) return bad('body','Figure '+(fi+1)+' has an image URL that is not allowed. Use https:// or a site-relative path.');
+        if(!String(fig.alt||'').trim()) return bad('body','Figure '+(fi+1)+' needs alt text before publishing.');
+        if(!(fig.width&&fig.height)) return bad('body','Figure '+(fi+1)+' is missing its pixel size. Select it in the figures list, reload the image, then update the figure.');
+      }
+    }
     // Publish guards: never send a known-bad image live, and make an empty
     // cover a deliberate choice (the branded fallback is fine, silence is not).
     if(cCover.value && window.MinimsaahMedia && window.MinimsaahMedia.coverIssue({ coverImage:cCover.value })){

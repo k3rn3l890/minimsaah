@@ -6,6 +6,7 @@
  * same resolver the site uses what each card will show. It reports:
  *   - real covers vs branded fallbacks
  *   - dead image links (404/410 and other HTTP failures)
+ *   - inline figure metadata and dead inline images in article bodies
  *   - the exact mistakes that caused missing/wrong thumbnails:
  *     demo video stills, provider mismatches, wrong-video stills, bad assets
  *
@@ -28,7 +29,7 @@ const STRICT = process.argv.includes('--strict');
 const CHECK_URLS = !process.argv.includes('--no-urls');
 
 const TABLES = [
-  { table: 'articles', type: 'article', label: 'Articles', order: 'published_at', select: 'id,slug,title,cover_image' },
+  { table: 'articles', type: 'article', label: 'Articles', order: 'published_at', select: 'id,slug,title,cover_image,body' },
   { table: 'videos', type: 'video', label: 'Videos', order: 'published_at', select: 'id,slug,title,thumbnail,video_url,embed_url' },
   { table: 'documentaries', type: 'documentary', label: 'Documentaries', order: 'published_at', select: 'id,slug,title,cover_image,video_url,embed_url' },
   { table: 'events', type: 'event', label: 'Events', order: 'date', select: 'id,slug,title,cover_image' },
@@ -39,6 +40,35 @@ function loadMedia() {
   const win = {};
   const fn = new Function('window', src + '\nreturn window.MinimsaahMedia;');
   return fn(win);
+}
+
+function loadArticleBody() {
+  const src = fs.readFileSync(path.join(ROOT, 'assets/js/article-body.js'), 'utf8');
+  const win = {};
+  const fn = new Function('window', src + '\nreturn window.MinimsaahArticleBody;');
+  return fn(win);
+}
+
+// Pure checks for figure lines inside one article body. The network pass runs
+// separately so this can be tested without touching an image host.
+function auditInlineFigures(AB, body) {
+  const figures = AB.listFigures(body || '');
+  const issues = [];
+  const limit = AB.FIGURE_LIMIT || 30;
+  if (figures.length > limit) {
+    issues.push({ reason: 'too-many-inline-figures', detail: figures.length + ' figures' });
+  }
+  figures.forEach((fig, index) => {
+    const detail = 'figure ' + (index + 1);
+    if (!fig.src) {
+      issues.push({ reason: 'unsafe-inline-url', detail, url: fig.url });
+    } else if (!String(fig.alt || '').trim()) {
+      issues.push({ reason: 'missing-inline-alt', detail, url: fig.src });
+    } else if (!(fig.width && fig.height)) {
+      issues.push({ reason: 'missing-inline-size', detail, url: fig.src });
+    }
+  });
+  return { figures, issues };
 }
 
 async function resolveConfig() {
@@ -98,6 +128,7 @@ function line(row) {
 
 async function main() {
   const M = loadMedia();
+  const AB = loadArticleBody();
   const cfg = await resolveConfig();
   console.log('MINIMSAAH media audit');
   console.log('  site:   ' + SITE);
@@ -105,7 +136,7 @@ async function main() {
   console.log('  urls:   ' + (CHECK_URLS ? 'checked' : 'skipped'));
   console.log('');
 
-  const totals = { rows: 0, real: 0, fallback: 0, issues: 0, dead: 0, notes: 0 };
+  const totals = { rows: 0, real: 0, fallback: 0, issues: 0, dead: 0, notes: 0, figures: 0, figureIssues: 0 };
   const issues = [];
   const fallbacks = [];
   const notes = [];
@@ -116,6 +147,7 @@ async function main() {
     let real = 0;
     let fallback = 0;
     let tableIssues = 0;
+    let tableFigures = 0;
 
     for (const row of rows) {
       const issue = M.coverIssue(row);
@@ -125,6 +157,36 @@ async function main() {
       if (M.hasDemoVideo(videoLink)) {
         notes.push({ type: spec.type, row, reason: 'demo-video-link', detail: 'placeholder YouTube link (dQw4w9WgXcQ)' });
         totals.notes += 1;
+      }
+
+      // Inline figures live inside articles.body. Check their metadata and,
+      // optionally, that each unique image URL still resolves.
+      if (spec.table === 'articles') {
+        const inline = auditInlineFigures(AB, row.body);
+        tableFigures += inline.figures.length;
+        totals.figures += inline.figures.length;
+        for (const f of inline.issues) {
+          issues.push({ type: spec.type, row, reason: f.reason, detail: f.detail, url: f.url });
+          totals.issues += 1;
+          totals.figureIssues += 1;
+          tableIssues += 1;
+        }
+        if (CHECK_URLS) {
+          const checked = new Set();
+          for (const fig of inline.figures) {
+            if (!fig.src || checked.has(fig.src)) continue;
+            checked.add(fig.src);
+            const check = await checkImage(fig.src);
+            if (!check.ok) {
+              const reason = check.error ? 'unreachable-inline-image' : 'dead-inline-image';
+              issues.push({ type: spec.type, row, reason, detail: check.error || ('HTTP ' + check.status), url: fig.src });
+              totals.issues += 1;
+              totals.figureIssues += 1;
+              tableIssues += 1;
+              if (!check.error) totals.dead += 1;
+            }
+          }
+        }
       }
 
       if (issue) {
@@ -162,12 +224,16 @@ async function main() {
       String(fallback).padStart(2) + ' fallback  |  ' +
       String(tableIssues).padStart(2) + ' issue' + (tableIssues === 1 ? '' : 's')
     );
+    if (spec.table === 'articles') {
+      console.log('               ' + String(tableFigures).padStart(3) + ' inline figure' + (tableFigures === 1 ? '' : 's'));
+    }
   }
 
   console.log('');
   console.log(
     'TOTAL: ' + totals.rows + ' published — ' + totals.real + ' real, ' +
-    totals.fallback + ' branded fallback, ' + totals.issues + ' issue' +
+    totals.fallback + ' branded fallback, ' + totals.figures + ' inline figure' +
+    (totals.figures === 1 ? '' : 's') + ', ' + totals.issues + ' issue' +
     (totals.issues === 1 ? '' : 's') + (totals.dead ? ', ' + totals.dead + ' dead link' + (totals.dead === 1 ? '' : 's') : '')
   );
 
@@ -204,7 +270,7 @@ async function main() {
 }
 
 // Exported for smoke tests; running the file directly performs the audit.
-export { TABLES, loadMedia, resolveConfig, fetchRows, checkImage };
+export { TABLES, loadMedia, loadArticleBody, auditInlineFigures, resolveConfig, fetchRows, checkImage };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => {
