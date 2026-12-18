@@ -93,18 +93,29 @@
         session = res.data && res.data.session;
       } catch (e) { fail(); }
       if (!session) fail();
-      // Staff gate: role comes from the verified auth user, never localStorage.
-      var role = null;
+      // Staff gate: role + status come from public.users (the database row
+      // is the only truth). Never trust user_metadata.role — any account can
+      // write it — and never trust localStorage. Fail closed on read errors,
+      // missing rows, non-ACTIVE status or non-staff roles.
+      var uid = session.user && session.user.id;
+      if (!uid) fail();
+      var profile = null;
       try {
-        var ures = await withTimeout(sb.auth.getUser());
-        var u = ures.data && ures.data.user;
-        role = u && u.user_metadata && u.user_metadata.role;
+        var pres = await withTimeout(sb.from('users').select('role,status').eq('id', uid).maybeSingle());
+        if (pres && !pres.error) profile = pres.data;
       } catch (e) { fail(); }
-      if (!isStaffRole(role)) {
+      if (!profile || profile.status !== 'ACTIVE' || !isStaffRole(profile.role)) {
         try { await sb.auth.signOut(); } catch (e) {}
         clearTokens();
         fail();
       }
+      try {
+        var cached = getUser();
+        if (cached && cached.id === uid && cached.role !== profile.role) {
+          cached.role = profile.role;
+          setUser(cached);
+        }
+      } catch (e) {}
       // MFA enforcement: only when the account has verified factors
       // (nextLevel==='aal2'). Factor-less staff are provably unaffected.
       try {
@@ -471,12 +482,28 @@
     };
   }
 
+  // Server door call for the signed-upload pair. Throws on denial or door
+  // failure (fail closed). Every hosted path runs this; there is no direct
+  // browser Storage/media write anymore.
+  async function uploadDoor(path, accessToken, payload) {
+    var res = await fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+      body: JSON.stringify(payload || {}),
+    });
+    var j = null;
+    try { j = await res.json(); } catch (e) { j = null; }
+    if (!res.ok) throw new Error((j && j.error) || 'Upload failed');
+    return j;
+  }
+
   async function supaUpload(file, meta, opts) {
     var sb = supa();
     if (!sb) throw new Error('Supabase not configured — set Vercel env SUPABASE_URL / SUPABASE_ANON_KEY and redeploy');
     if (!file) throw new Error('No file selected');
     // Max 10 uploads per 10 minutes per browser. Stops batch spam while
-    // leaving room for a cover plus several inline article images.
+    // leaving room for a cover plus several inline article images. The
+    // server enforces the durable version of this cap on intent rows.
     if (!budget('upload', 10, 10 * 60 * 1000)) throw new Error('Slow down. Too many uploads — wait a bit.');
     var originalName = file.name || 'upload';
     var dims = null;
@@ -501,46 +528,41 @@
       }
     }
     // Identity from the live session only (never the localStorage fallback).
-    // The media-row RLS binds uploader_id to auth.uid(), so a forged id
-    // fails at the database even if this code is bypassed.
+    // The server re-checks the DB profile and owns the upload path.
     var sess = (await sb.auth.getSession()).data.session;
+    var token = sess && sess.access_token;
     var uid = sess && sess.user && sess.user.id;
-    if (!uid) throw new Error('Not authenticated — sign in again');
-    // Server approval first (fail closed): the door re-checks type/size
-    // against the same caps and audit-logs the attempt with staff identity.
-    // Localhost dev skips it (no API base there); every hosted host enforces.
-    if (!isLocalhost()) await approveUpload(sess, file, opts);
-    var ext = imageExt(file.name);
-    var filename = cuid() + ext;
-    var up = await sb.storage.from('minimsaah-media').upload(filename, file, { contentType: file.type, upsert: false });
-    if (up.error) throw new Error(up.error.message);
-    var url = sb.storage.from('minimsaah-media').getPublicUrl(filename).data.publicUrl;
-    var type = file.type.indexOf('image/') === 0 ? 'IMAGE' : (file.type.indexOf('video/') === 0 ? 'VIDEO' : 'DOCUMENT');
-    var width = (dims && dims.width) || (meta && meta.width) || null;
-    var height = (dims && dims.height) || (meta && meta.height) || null;
-    var ins = await sb.from('media').insert({ id: cuid(), filename: filename, original_name: originalName, mime_type: (file.type || 'application/octet-stream'), size: file.size, url: url, alt: (meta && meta.alt) || null, caption: (meta && meta.caption) || null, width: width, height: height, type: type, uploader_id: uid });
-    if (ins.error) throw new Error(ins.error.message);
-    return { url: url, filename: filename, width: width, height: height };
-  }
-
-  // Upload gate call: POST /api/upload-approve before any Storage write.
-  // Throws on denial or on door failure (fail closed). Localhost never
-  // reaches here (see supaUpload) — this is the hosted enforcement path.
-  async function approveUpload(sess, file, opts) {
-    var res = await fetch('/api/upload-approve', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (sess && sess.access_token) },
-      body: JSON.stringify({
-        filename: file.name || '',
-        mime: file.type || '',
-        size: file.size || 0,
-        kind: (opts && opts.library) ? 'library' : 'image',
-      }),
+    if (!uid || !token) throw new Error('Not authenticated — sign in again');
+    var kind = (opts && opts.library) ? 'library' : 'image';
+    var intent = await uploadDoor('/api/media/upload-intent', token, {
+      filename: file.name || originalName,
+      mime: file.type || '',
+      size: file.size || 0,
+      kind: kind,
     });
-    if (!res.ok) {
-      var j = await res.json().catch(function () { return null; });
-      throw new Error((j && j.error) || 'Upload not approved');
-    }
+    if (!intent || !intent.token || !intent.path) throw new Error('Upload could not be prepared');
+    var bucket = intent.bucket || 'minimsaah-media';
+    var up = await sb.storage.from(bucket).uploadToSignedUrl(intent.path, intent.token, file, {
+      contentType: file.type || 'application/octet-stream',
+      cacheControl: '3600',
+      upsert: false,
+    });
+    if (up && up.error) throw new Error(up.error.message || 'Upload failed');
+    var done = await uploadDoor('/api/media/finalize', token, {
+      intentId: intent.intentId,
+      alt: (meta && meta.alt) || '',
+      caption: (meta && meta.caption) || '',
+    });
+    if (!done || !done.url) throw new Error('Upload failed');
+    return {
+      id: done.id || null,
+      url: done.url,
+      filename: done.filename || intent.path,
+      width: done.width != null ? done.width : ((dims && dims.width) || null),
+      height: done.height != null ? done.height : ((dims && dims.height) || null),
+      mime: done.mime || file.type || '',
+      size: done.size || file.size || 0,
+    };
   }
 
   // Map Supabase snake_case rows to the camelCase fields templates use.

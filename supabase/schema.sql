@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS public.tickers (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- ─── Media library ───
 CREATE TABLE IF NOT EXISTS public.media (
   id TEXT PRIMARY KEY,
   filename TEXT NOT NULL,
@@ -137,6 +138,26 @@ CREATE TABLE IF NOT EXISTS public.media (
   height INTEGER,
   uploader_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Phase 3: signed-upload ledger (service_role only; RLS enabled in rls.sql).
+CREATE TABLE IF NOT EXISTS public.media_upload_intents (
+  id uuid PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('image', 'library')),
+  original_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size BIGINT NOT NULL CHECK (size > 0),
+  ext TEXT NOT NULL,
+  storage_path TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'processing', 'finalized', 'rejected', 'expired')),
+  media_id TEXT,
+  final_url TEXT,
+  result JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  finalized_at TIMESTAMPTZ
 );
 
 -- ─── Indexes ───

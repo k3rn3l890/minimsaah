@@ -176,8 +176,44 @@
     };
   }
 
-  // Body text -> ordered blocks. Malformed or unsafe figure lines stay as
-  // escaped paragraphs so nothing is silently lost and nothing unsafe renders.
+  // True when a URL ends in an image filename. Used only for legacy recovery:
+  // a line that is just an image URL was almost certainly meant as a figure.
+  function looksLikeImageUrl(url) {
+    var v = String(url == null ? '' : url).trim();
+    if (!v) return false;
+    var path = v.split(/[?#]/)[0];
+    return /\.(?:jpe?g|png|gif|webp|avif)$/i.test(path);
+  }
+
+  // Recover the two legacy shapes real editors produced before the figure
+  // grammar was enforced: a bare image URL, or the same URL wrapped in
+  // parentheses. Returns null for anything else, including non-image URLs.
+  function parseLooseImageLine(line) {
+    var s = String(line == null ? '' : line).replace(/^\s+|\s+$/g, '');
+    if (!s) return null;
+    var m = s.match(/^\(\s*((?:https?:\/\/|\/)[^\s()]+)\s*\)$/i) ||
+            s.match(/^((?:https?:\/\/|\/)[^\s()]+)$/i);
+    if (!m) return null;
+    var url = m[1];
+    if (!looksLikeImageUrl(url)) return null;
+    return {
+      type: 'image',
+      url: url,
+      src: cleanUrl(url),
+      alt: '',
+      caption: '',
+      hasCaption: false,
+      width: null,
+      height: null,
+      line: s,
+      loose: true,
+    };
+  }
+
+  // Body text -> ordered blocks. Parsed figures stay figure-shaped even when
+  // their URL is unsafe, so the admin can open and repair them; rendering
+  // shows a neutral placeholder for those instead of leaking the raw token.
+  // Malformed image-looking lines get an invalid block with a line number.
   function parse(body) {
     var lines = String(body == null ? '' : body).split(/\r?\n/);
     var blocks = [];
@@ -185,9 +221,19 @@
       var line = lines[i].replace(/^\s+|\s+$/g, '');
       if (!line) continue;
       var fig = parseFigureLine(line);
-      if (fig && fig.src) {
+      if (fig) {
         fig.lineIndex = i;
         blocks.push(fig);
+        continue;
+      }
+      var loose = parseLooseImageLine(line);
+      if (loose) {
+        loose.lineIndex = i;
+        blocks.push(loose);
+        continue;
+      }
+      if (line.slice(0, 2) === '![') {
+        blocks.push({ type: 'invalid', line: line, lineIndex: i, reason: 'malformed' });
         continue;
       }
       blocks.push({ type: 'paragraph', text: line, lineIndex: i });
@@ -195,55 +241,194 @@
     return blocks;
   }
 
+  // One pass for the admin checks and the media audit: figures in document
+  // order plus every line that looks like an image but is not a clean figure.
+  function analyze(body) {
+    var blocks = parse(body);
+    var figures = [];
+    var problems = [];
+    blocks.forEach(function (block) {
+      if (block.type === 'image') {
+        block.index = figures.length;
+        figures.push(block);
+        if (!block.src) {
+          problems.push({
+            kind: 'unsafe-image-url',
+            lineIndex: block.lineIndex,
+            line: block.line,
+            figureIndex: block.index,
+          });
+        } else if (block.loose) {
+          problems.push({
+            kind: 'loose-image-url',
+            lineIndex: block.lineIndex,
+            line: block.line,
+            figureIndex: block.index,
+          });
+        }
+        return;
+      }
+      if (block.type === 'invalid') {
+        problems.push({ kind: 'malformed-figure', lineIndex: block.lineIndex, line: block.line });
+        return;
+      }
+      var text = block.text || '';
+      var link = text.match(/^\[([^\]]*)\]\(\s*([^)\s]+)\s*\)$/);
+      if (link && looksLikeImageUrl(link[2])) {
+        problems.push({ kind: 'markdown-image-link', lineIndex: block.lineIndex, line: block.text });
+        return;
+      }
+      if (containsImageUrl(text)) {
+        problems.push({ kind: 'image-url-in-text', lineIndex: block.lineIndex, line: block.text });
+      }
+    });
+    problems.sort(function (a, b) { return a.lineIndex - b.lineIndex; });
+    return { blocks: blocks, figures: figures, problems: problems };
+  }
+
+  function containsImageUrl(text) {
+    var re = /(?:https?:\/\/|\/)[^\s()]+/g;
+    var m;
+    while ((m = re.exec(String(text || '')))) {
+      var candidate = m[0].replace(/[.,;:!?]+$/, '');
+      if (looksLikeImageUrl(candidate)) return true;
+    }
+    return false;
+  }
+
   function pad2(n) {
     return n < 10 ? '0' + n : String(n);
   }
 
-  function renderImage(block, number) {
+  function figureFrame(block) {
     var width = block.width || 1200;
     var height = block.height || 675;
     // Only tokens that carried explicit dimensions may lock the frame ratio.
     // Legacy fallback keeps the old intrinsic-ratio behavior.
     var exact = !!(block.width && block.height);
-    var portrait = height > width * 1.1;
-    var classes = 'article-figure' + (portrait ? ' article-figure--portrait' : '');
     var frameClass = 'article-figure-frame' + (exact ? ' is-ratio-locked' : '');
     var frameStyle = exact ? ' style="aspect-ratio:' + width + ' / ' + height + '"' : '';
+    var alt = block.alt === null || block.alt === undefined
+      ? (block.caption ? String(block.caption).trim() : '')
+      : block.alt;
+    var img = '<img src="' + esc(block.src) + '" alt="' + esc(alt) + '" width="' + width + '" height="' + height + '" loading="lazy" decoding="async" data-article-figure="1">';
+    return {
+      width: width,
+      height: height,
+      exact: exact,
+      portrait: height > width * 1.1,
+      alt: alt,
+      frameClass: frameClass,
+      frameStyle: frameStyle,
+      img: img,
+    };
+  }
+
+  function figureCaption(block, number) {
     var caption = block.caption ? String(block.caption).trim() : '';
-    var alt = block.alt === null || block.alt === undefined ? caption : block.alt;
+    if (!caption) return '';
+    return '<figcaption><span class="article-figure-label">Fig. ' + pad2(number) + '</span> ' + esc(caption) + '</figcaption>';
+  }
+
+  function renderImage(block, number) {
+    var parts = figureFrame(block);
+    var portrait = parts.portrait;
+    var classes = 'article-figure' + (portrait ? ' article-figure--portrait' : '');
     return '<figure class="' + classes + '">' +
-      '<div class="' + frameClass + '"' + frameStyle + '>' +
-        '<img src="' + esc(block.src) + '" alt="' + esc(alt) + '" width="' + width + '" height="' + height + '" loading="lazy" decoding="async" data-article-figure="1">' +
+      '<div class="' + parts.frameClass + '"' + parts.frameStyle + '>' +
+        parts.img +
         '<span class="article-figure-status" hidden>Image unavailable</span>' +
       '</div>' +
-      (caption ? '<figcaption><span class="article-figure-label">Fig. ' + pad2(number) + '</span> ' + esc(caption) + '</figcaption>' : '') +
+      figureCaption(block, number) +
+      '</figure>';
+  }
+
+  function renderGalleryItem(block, number, index, count, galleryNumber) {
+    var parts = figureFrame(block);
+    var classes = 'article-figure article-gallery-item' +
+      (parts.portrait ? ' article-figure--portrait' : '') +
+      (parts.exact ? ' has-locked-ratio' : '');
+    var label = 'Open image ' + (index + 1) + ' of ' + count + (parts.alt ? ': ' + parts.alt : '');
+    return '<figure class="' + classes + '" data-gallery-item="' + index + '">' +
+      '<a class="article-gallery-link" href="' + esc(block.src) + '" data-gallery-open="1" data-gallery-index="' + index + '" aria-label="' + esc(label) + '">' +
+        '<div class="' + parts.frameClass + '"' + parts.frameStyle + '>' +
+          parts.img +
+          '<span class="article-figure-status" hidden>Image unavailable</span>' +
+          '<span class="article-gallery-zoom" aria-hidden="true">\u2922</span>' +
+        '</div>' +
+      '</a>' +
+      figureCaption(block, number) +
+      '</figure>';
+  }
+
+  function renderGallery(items, figures, galleryNumber) {
+    var count = items.length;
+    var html = items.map(function (block, i) {
+      figures.number += 1;
+      return renderGalleryItem(block, figures.number, i, count, galleryNumber);
+    }).join('');
+    var tag = 'article-gallery article-gallery--' + Math.min(count, 4);
+    return '<div class="' + tag + (count > 4 ? ' article-gallery--many' : '') + '" data-article-gallery="' + galleryNumber + '" data-gallery-count="' + count + '">' +
+      '<div class="article-gallery-grid" data-gallery-count="' + count + '" style="--gallery-count:' + count + '">' + html + '</div>' +
+      '</div>';
+  }
+
+  function renderUnavailable(lineText) {
+    // Never leak a raw token or URL to the public page. The neutral card keeps
+    // the story readable and makes the missing image obvious to the editor.
+    return '<figure class="article-figure is-unavailable">' +
+      '<div class="article-figure-frame">' +
+        '<span class="article-figure-status">Image unavailable</span>' +
+      '</div>' +
       '</figure>';
   }
 
   function render(body) {
     var blocks = parse(body);
     if (!blocks.length) return '<p class="text-gray-500">No content.</p>';
-    var figureNumber = 0;
-    return blocks.map(function (block) {
-      if (block.type !== 'image') return '<p>' + esc(block.text) + '</p>';
-      figureNumber += 1;
-      return renderImage(block, figureNumber);
-    }).join('');
+    // Consecutive renderable image blocks in parse() are separated only by
+    // blank lines (every non-empty non-figure line becomes its own block), so
+    // adjacent figure lines form a mosaic gallery while paragraphs split it.
+    var figures = { number: 0 };
+    var galleryNumber = 0;
+    var out = [];
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      if (block.type === 'image' && block.src) {
+        var run = [block];
+        while (i + 1 < blocks.length && blocks[i + 1].type === 'image' && blocks[i + 1].src) {
+          i += 1;
+          run.push(blocks[i]);
+        }
+        if (run.length >= 2) {
+          galleryNumber += 1;
+          out.push(renderGallery(run, figures, galleryNumber));
+        } else {
+          figures.number += 1;
+          out.push(renderImage(block, figures.number));
+        }
+        continue;
+      }
+      if (block.type === 'invalid') {
+        out.push(renderUnavailable(block.line));
+      } else if (block.type === 'image') {
+        out.push(renderUnavailable(block.line));
+      } else {
+        out.push('<p>' + esc(block.text) + '</p>');
+      }
+    }
+    return out.join('');
   }
 
-  // Figures in document order, with their source line index. Used by the
-  // admin list and by the media audit.
+  // Figures in document order, with their source line index. Includes legacy
+  // loose-URL lines so the admin can convert them in place.
   function listFigures(body) {
-    var lines = String(body == null ? '' : body).split(/\r?\n/);
-    var out = [];
-    for (var i = 0; i < lines.length; i++) {
-      var fig = parseFigureLine(lines[i]);
-      if (!fig) continue;
-      fig.lineIndex = i;
-      fig.index = out.length;
-      out.push(fig);
-    }
-    return out;
+    return parse(body).filter(function (block) {
+      return block.type === 'image';
+    }).map(function (block, index) {
+      block.index = index;
+      return block;
+    });
   }
 
   function eolFor(body) {
@@ -310,10 +495,12 @@
     var source = String(body == null ? '' : body);
     var lines = source.split(/\r?\n/);
     var occupied = contentLineIndices(source);
-    var figureLines = occupied.filter(function (lineIndex) {
-      return !!parseFigureLine(lines[lineIndex]);
+    var imageLines = parse(source).filter(function (block) {
+      return block.type === 'image';
+    }).map(function (block) {
+      return block.lineIndex;
     });
-    var lineIndex = figureLines[figureIndex];
+    var lineIndex = imageLines[figureIndex];
     if (lineIndex === undefined) return source;
     var position = occupied.indexOf(lineIndex);
     var targetPosition = position + direction;
@@ -374,8 +561,11 @@
     FIGURE_LIMIT: FIGURE_LIMIT,
     esc: esc,
     cleanUrl: cleanUrl,
+    looksLikeImageUrl: looksLikeImageUrl,
     parseFigureLine: parseFigureLine,
+    parseLooseImageLine: parseLooseImageLine,
     parse: parse,
+    analyze: analyze,
     listFigures: listFigures,
     serializeFigure: serializeFigure,
     updateFigure: updateFigure,

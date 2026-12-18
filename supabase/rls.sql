@@ -125,21 +125,19 @@ create policy "staff_update_tickers" on public.tickers for update using (public.
 drop policy if exists "staff_delete_tickers" on public.tickers;
 create policy "staff_delete_tickers" on public.tickers for delete using (public.is_owner_editor());
 
--- 4b. Media library rows: staff-only (no anon access — public pages use
--- bucket URLs directly, never this table). No delete policy: beta lock,
--- deletes go via Pages Functions (service_role).
+-- 4b. Media library rows: staff-read only (no anon access — public pages use
+-- bucket URLs directly, never this table). No INSERT/UPDATE/DELETE policies:
+-- every write goes through the signed-upload doors (/api/media/upload-intent
+-- -> /api/media/finalize) and /api/admin/delete with service_role (Phase 3).
 drop policy if exists "staff_read_media" on public.media;
 create policy "staff_read_media" on public.media for select using (public.is_staff());
-
 drop policy if exists "staff_insert_media" on public.media;
--- Uploader is bound to the caller: auth.uid() is the verified session id,
--- so a staff key cannot attribute rows to another user. service_role
--- (server doors, auth-migrate) bypasses RLS, unaffected.
-create policy "staff_insert_media" on public.media for insert
-with check (public.is_staff() and uploader_id = (auth.uid())::text);
-
 drop policy if exists "staff_update_media" on public.media;
-create policy "staff_update_media" on public.media for update using (public.is_staff()) with check (public.is_staff());
+
+-- 4c. Upload intent ledger: service-role only. RLS on, zero policies, no
+-- grants to browser roles. Created in schema.sql / phase3_inline_media.sql.
+alter table public.media_upload_intents enable row level security;
+revoke all on table public.media_upload_intents from public, anon, authenticated;
 
 -- 5. Deletes + role changes: BLOCKED via anon, must go via Pages Functions (service_role)
 -- No delete policy for anon = deletes fail by default. Functions use service_role to delete.
@@ -262,6 +260,41 @@ for each row execute function public.protect_author_id();
 drop trigger if exists protect_author_id on public.events;
 create trigger protect_author_id before update on public.events
 for each row execute function public.protect_author_id();
+
+-- 6d. Article body guard: server-side cap matching the admin editor.
+-- body <= 100,000 chars; inline figure lines (including legacy loose image
+-- URL lines) <= 30. Existing rows are not rewritten by the migration; the
+-- guard applies to inserts and body updates.
+create or replace function public.guard_article_body()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  body_max constant integer := 100000;
+  figure_limit constant integer := 30;
+  fig_count integer;
+begin
+  if NEW.body is null then
+    return NEW;
+  end if;
+  if char_length(NEW.body) > body_max then
+    raise exception 'body too long';
+  end if;
+  select count(*) into fig_count
+  from regexp_split_to_table(NEW.body, E'\r?\n') as fig(line)
+  where btrim(fig.line) like '![%'
+     or btrim(fig.line) ~* '^\(?\s*(https?://|/)[^\s()]+\.(jpe?g|png|gif|webp|avif)(\?[^\s()]*)?\s*\)?$';
+  if fig_count > figure_limit then
+    raise exception 'too many inline figures';
+  end if;
+  return NEW;
+end;
+$$;
+
+drop trigger if exists guard_article_body on public.articles;
+create trigger guard_article_body before insert or update of body on public.articles
+for each row execute function public.guard_article_body();
 
 -- 7. View count RPC (called ONLY by the /api/view server door via
 -- service_role, which stamps per-IP caps browsers cannot forge).

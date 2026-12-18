@@ -11,7 +11,8 @@ begin
   -- 1. RLS must be ON for every app table.
   for t in select unnest(array[
     'users','articles','videos','documentaries','events',
-    'tickers','media','sessions','sponsors','site_settings','admin_audit','contact_messages'
+    'tickers','media','sessions','sponsors','site_settings','admin_audit','contact_messages',
+    'media_upload_intents'
   ]) loop
     if not exists (
       select 1 from pg_tables
@@ -29,7 +30,8 @@ begin
     where schemaname = 'public'
       and tablename in (
         'users','articles','videos','documentaries','events',
-        'tickers','media','sessions','sponsors','site_settings','admin_audit','contact_messages'
+        'tickers','media','sessions','sponsors','site_settings','admin_audit','contact_messages',
+        'media_upload_intents'
       )
       and cmd in ('INSERT','UPDATE','DELETE')
       and (
@@ -52,17 +54,67 @@ begin
     missing := missing || ' UPDATE-WITHOUT-WITHCHECK';
   end if;
 
-  -- 2c. Media INSERT must bind uploader_id to the caller (no attribution
-  -- forgery with a staff key).
-  if not exists (
+  -- 2c. Media table is staff-read only (Phase 3): all writes go through the
+  -- signed-upload doors with service_role, so no browser write policy may exist.
+  if exists (
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'media'
-      and policyname = 'staff_insert_media'
-      and cmd = 'INSERT'
-      and with_check like '%uploader_id%'
+      and cmd in ('INSERT', 'UPDATE', 'DELETE')
   ) then
-    missing := missing || ' MEDIA-INSERT-UNBOUND';
+    missing := missing || ' MEDIA-WRITE-POLICY';
+  end if;
+
+  -- 2c-ii. Upload intent ledger: RLS on, zero policies, no browser grants.
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'media_upload_intents'
+  ) then
+    missing := missing || ' INTENTS-POLICY';
+  end if;
+  if exists (
+    select 1 from information_schema.role_table_grants
+    where table_schema = 'public'
+      and table_name = 'media_upload_intents'
+      and grantee in ('anon', 'authenticated', 'PUBLIC')
+      and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+  ) then
+    missing := missing || ' INTENTS-GRANT';
+  end if;
+
+  -- 2c-iii. Storage: no browser write policies for minimsaah-media and
+  -- public_read must exclude the temporary incoming/ prefix.
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and cmd in ('INSERT', 'UPDATE', 'DELETE')
+      and (
+        policyname in ('staff_upload', 'staff_update')
+        or (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ilike '%minimsaah-media%'
+      )
+  ) then
+    missing := missing || ' STORAGE-WRITE-POLICY';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname = 'public_read'
+      and cmd = 'SELECT'
+      and coalesce(qual, '') ilike '%incoming/%'
+  ) then
+    missing := missing || ' STORAGE-INCOMING-PUBLIC';
+  end if;
+
+  -- 2c-iv. Article body guard trigger (100,000 chars / 30 inline figures).
+  if not exists (
+    select 1 from pg_trigger tg
+    join pg_class c on c.oid = tg.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'articles' and tg.tgname = 'guard_article_body'
+  ) then
+    missing := missing || ' MISSING-TRIGGER:guard_article_body';
   end if;
 
   -- 2c. Role-escalation trigger must exist on users.
@@ -110,7 +162,7 @@ begin
   if missing <> '' then
     raise exception 'HARDENING GAPS:%', missing;
   end if;
-  raise notice 'HARDENING OK: all tables gated, no public writes/deletes, RPCs pinned.';
+  raise notice 'HARDENING OK: all tables gated, no public writes/deletes, media/Storage doors only, RPCs pinned.';
 end;
 $$;
 

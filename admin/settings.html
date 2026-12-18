@@ -160,8 +160,11 @@
       if (Admin.useSupabase()) {
         var ur = await Admin.supa().auth.getUser();
         var u = ur.data && ur.data.user;
-        var role = u && u.user_metadata && u.user_metadata.role;
-        isBoss = BOSS_ROLES.indexOf(role) !== -1;
+        if (u && u.id) {
+          var pr = await Admin.supa().from('users').select('role,status').eq('id', u.id).maybeSingle();
+          var p = pr && !pr.error ? pr.data : null;
+          isBoss = !!(p && p.status === 'ACTIVE' && BOSS_ROLES.indexOf(p.role) !== -1);
+        }
       }
     } catch (e) { isBoss = false; }
     if (!isBoss) {

@@ -694,6 +694,90 @@ describe('article body renderer', () => {
     assert.ok(html.includes('Fig. 01'));
     assert.ok(html.includes('Fig. 02'));
     assert.ok(html.includes('Fig. 03'));
+    assert.ok(html.includes('data-article-gallery="1"'), 'adjacent figures form a gallery');
+    assert.ok(html.includes('data-gallery-count="3"'), 'gallery knows its count');
+  });
+
+  it('groups adjacent figures (blank lines allowed) into a mosaic gallery', () => {
+    const body = [
+      '![First](https://e.com/1.jpg "First caption"){width=1200 height=800}',
+      '',
+      '![Second](https://e.com/2.jpg "Second caption"){width=800 height=1200}',
+    ].join('\n');
+    const html = ArticleBody.render(body);
+    assert.ok(html.includes('class="article-gallery article-gallery--2"'));
+    assert.ok(html.includes('data-article-gallery="1"'));
+    assert.ok(html.includes('data-gallery-count="2"'));
+    assert.equal((html.match(/class="article-figure article-gallery-item/g) || []).length, 2);
+    assert.ok(html.includes('data-gallery-open="1"'), 'gallery link opens the lightbox');
+    assert.ok(html.includes('data-gallery-index="0"'));
+    assert.ok(html.includes('data-gallery-index="1"'));
+    assert.ok(html.includes('aria-label="Open image 1 of 2: First"'));
+    assert.ok(html.includes('aria-label="Open image 2 of 2: Second"'));
+    assert.ok(html.includes('href="https://e.com/1.jpg"'));
+    assert.ok(html.includes('article-gallery-zoom'));
+    assert.ok(html.includes('Fig. 01') && html.includes('Fig. 02'));
+    assert.ok(html.includes('First caption') && html.includes('Second caption'));
+    assert.ok(html.includes('is-ratio-locked'), 'explicit dimensions still reserve ratios');
+  });
+
+  it('paragraphs split galleries and single figures stay legacy-shaped', () => {
+    const body = [
+      '![One](https://e.com/1.jpg)',
+      '![Two](https://e.com/2.jpg)',
+      '',
+      'A paragraph breaks the run.',
+      '',
+      '![Three](https://e.com/3.jpg)',
+    ].join('\n');
+    const html = ArticleBody.render(body);
+    assert.equal((html.match(/data-article-gallery=/g) || []).length, 1, 'only the adjacent pair is a gallery');
+    assert.ok(html.includes('data-gallery-count="2"'));
+    assert.ok(html.includes('class="article-figure"'), 'the lone trailing figure is a plain figure');
+    assert.ok(!html.includes('data-gallery-open="1" data-gallery-index="2"'));
+    assert.ok(html.indexOf('A paragraph breaks the run.') > html.indexOf('data-article-gallery'));
+    assert.ok(html.indexOf('Fig. 03') > html.indexOf('A paragraph breaks the run.'));
+  });
+
+  it('numbers single figures and galleries together in document order', () => {
+    const html = ArticleBody.render([
+      '![Solo](https://e.com/solo.jpg)',
+      '',
+      'Break.',
+      '',
+      '![A](https://e.com/a.jpg)',
+      '![B](https://e.com/b.jpg)',
+    ].join('\n'));
+    const labels = [...html.matchAll(/Fig\.\s*(\d+)/g)].map((m) => m[1]);
+    assert.deepEqual(labels, ['01', '02', '03']);
+  });
+
+  it('escapes gallery text and keeps unsafe or malformed images from joining a gallery', () => {
+    const xss = ArticleBody.render(
+      '![A <b> & "quoted"](https://e.com/a.jpg "<script>alert(1)</script>")\n' +
+      '![B](https://e.com/b.jpg "Safe")'
+    );
+    assert.ok(xss.includes('data-gallery-count="2"'));
+    assert.ok(!xss.includes('<script>'), 'caption HTML is escaped');
+    assert.ok(xss.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(xss.includes('alt="A &lt;b&gt; &amp; &quot;quoted&quot;"'));
+
+    const broken = ArticleBody.render([
+      '![One](https://e.com/1.jpg)',
+      '![Bad](javascript:alert(1))',
+      '![Two](https://e.com/2.jpg)',
+    ].join('\n'));
+    assert.ok(!broken.includes('data-article-gallery'), 'unsafe figure breaks the gallery run');
+    assert.ok(broken.includes('Image unavailable'));
+    assert.ok(!broken.includes('javascript:'));
+
+    const malformed = ArticleBody.render([
+      '![One](https://e.com/1.jpg)',
+      '![Broken](https://e.com/missing.png',
+      '![Two](https://e.com/2.jpg)',
+    ].join('\n'));
+    assert.ok(!malformed.includes('data-article-gallery'), 'malformed line breaks the gallery run');
+    assert.ok(malformed.includes('Image unavailable'));
   });
 
   it('accepts root-relative images and empty captions', () => {
@@ -712,7 +796,43 @@ describe('article body renderer', () => {
   it('rejects URLs with whitespace', () => {
     assert.equal(ArticleBody.cleanUrl('https://example.com/a b.jpg'), '');
     const html = ArticleBody.render('![Crowd](https://example.com/a b.jpg)');
-    assert.ok(!html.includes('<figure'));
+    assert.ok(html.includes('Image unavailable'), 'malformed token shows a neutral card');
+    assert.ok(!html.includes('<img'), 'no image is attempted');
+    assert.ok(!html.includes('a b.jpg'), 'raw URL is not printed');
+  });
+
+  it('renders a bare image URL line as a legacy figure', () => {
+    const url = 'https://example.com/legacy-photo.png';
+    const html = ArticleBody.render('Before\n' + url + '\nAfter');
+    assert.ok(html.includes('<figure class="article-figure">'));
+    assert.ok(html.includes('src="' + url + '"'));
+    assert.ok(html.indexOf('<p>Before</p>') < html.indexOf('<figure'));
+    assert.ok(html.indexOf('<figure') < html.indexOf('<p>After</p>'));
+    assert.ok(!html.includes('<p>' + url + '</p>'), 'URL is not printed as text');
+  });
+
+  it('renders a parenthesised image URL line as a legacy figure', () => {
+    const url = 'https://example.com/wrapped-photo.jpg';
+    const html = ArticleBody.render('(' + url + ')');
+    assert.ok(html.includes('<figure class="article-figure">'));
+    assert.ok(html.includes('src="' + url + '"'));
+    assert.ok(!html.includes('(' + url + ')'), 'wrapper is not printed');
+  });
+
+  it('listFigures includes legacy loose URL lines', () => {
+    const figs = ArticleBody.listFigures('Intro\n(https://e.com/a.png)\n![Wrapped](https://e.com/b.jpg)');
+    assert.equal(figs.length, 2);
+    assert.equal(figs[0].loose, true);
+    assert.equal(figs[0].src, 'https://e.com/a.png');
+    assert.equal(figs[0].lineIndex, 1);
+    assert.equal(figs[1].loose, undefined);
+  });
+
+  it('never prints a malformed image token or its URL', () => {
+    const html = ArticleBody.render('![Broken](https://e.com/missing.png');
+    assert.ok(html.includes('Image unavailable'));
+    assert.ok(!html.includes('!['), 'no raw token');
+    assert.ok(!html.includes('https://e.com/missing.png'), 'no raw URL');
   });
 
   it('rejects unsafe image URLs instead of rendering them', () => {
@@ -738,6 +858,40 @@ describe('article body renderer', () => {
     assert.deepEqual(blocks.map((b) => b.type), ['paragraph', 'image', 'paragraph']);
     assert.equal(blocks[1].caption, 'Cap');
     assert.equal(blocks[1].lineIndex, 1);
+  });
+
+  it('analyze reports loose URLs, malformed tokens, links and prose URLs', () => {
+    const analysis = ArticleBody.analyze([
+      'Intro (https://e.com/inline.png) still prose',
+      '(https://e.com/loose.png)',
+      '[Photo](https://e.com/link.jpg)',
+      '![Broken](https://e.com/broken.png',
+      '![Good](https://e.com/good.jpg "Good"){width=800 height=600}',
+    ].join('\n'));
+    assert.deepEqual(
+      analysis.problems.map((p) => p.kind),
+      ['image-url-in-text', 'loose-image-url', 'markdown-image-link', 'malformed-figure']
+    );
+    assert.equal(analysis.figures.length, 2, 'loose and good lines are figures');
+    assert.equal(analysis.figures[0].loose, true);
+    assert.equal(analysis.figures[1].alt, 'Good');
+  });
+
+  it('updateFigure converts a loose URL line in place', () => {
+    const body = 'Intro\n(https://e.com/legacy.png)\nOutro';
+    const next = ArticleBody.updateFigure(body, 0, {
+      alt: 'Legacy photo',
+      caption: '',
+      width: 623,
+      height: 359,
+      hasCaption: true,
+    });
+    assert.equal(next.split('\n')[0], 'Intro');
+    assert.equal(next.split('\n')[2], 'Outro');
+    assert.equal(
+      next.split('\n')[1],
+      '![Legacy photo](https://e.com/legacy.png ""){width=623 height=359}'
+    );
   });
 
   it('serializes a figure token with alt, caption, dimensions and escapes', () => {
@@ -827,20 +981,37 @@ describe('article body renderer', () => {
     assert.ok(ArticleBody.render('').includes('No content.'));
   });
 
-  it('article page loads the shared renderer and styles', () => {
+  it('article page loads the shared renderer, styles and reader layer', () => {
     const t = fs.readFileSync(path.join(ROOT, 'article.html'), 'utf8');
     assert.ok(t.includes('/assets/js/article-body.js'), 'renderer script');
     assert.ok(t.includes('/assets/css/article-body.css'), 'figure styles');
     assert.ok(t.includes('MinimsaahArticleBody'), 'renderer used');
     assert.ok(t.includes('MinimsaahArticleBody.hydrate'), 'body figures use the inline fallback');
     assert.ok(t.includes('article-body--editorial'), 'editorial figure bleed');
+    assert.ok(t.includes('/assets/css/article-reader.css'), 'reader styles loaded');
+    assert.ok(t.includes('/assets/js/article-reader.js'), 'reader script loaded');
+    assert.ok(t.includes('MinimsaahArticleReader'), 'reader initialized');
+    assert.ok(t.includes('<meta name="referrer" content="no-referrer">'), 'image hosts get no reader referrer');
+    assert.ok(
+      t.indexOf('MinimsaahArticleBody.hydrate(body)') < t.indexOf('initReader(body);'),
+      'reader initializes after the body is rendered and hydrated'
+    );
+    for (const rel of ['index.html', 'articles.html', 'video.html', 'documentary.html', 'event.html', 'search.html']) {
+      const other = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert.ok(!other.includes('article-reader'), `${rel} must not load article-only reader assets`);
+    }
   });
 
-  it('figure styles reserve ratios, center portraits and drop decoration', () => {
+  it('figure styles reserve ratios, center portraits, style galleries and drop decoration', () => {
     const css = fs.readFileSync(path.join(ROOT, 'assets/css/article-body.css'), 'utf8');
     assert.ok(css.includes('article-figure--portrait'), 'portrait treatment');
     assert.ok(css.includes('is-ratio-locked'), 'declared ratio reservation');
     assert.ok(css.includes('is-broken'), 'neutral broken state');
+    assert.ok(css.includes('article-gallery-grid'), 'gallery grid styles');
+    assert.ok(css.includes('data-gallery-count="4"'), '4-image mosaic layout');
+    assert.ok(css.includes('article-gallery--many'), '5+ image mosaic layout');
+    assert.ok(css.includes('article-gallery-zoom'), 'zoom affordance');
+    assert.ok(css.includes('prefers-reduced-motion'), 'gallery motion respects reduced motion');
     assert.ok(!css.includes('scale(1.02)'), 'no hover zoom');
     assert.ok(!css.includes("figcaption::before"), 'no decorative side stripe');
   });
@@ -854,6 +1025,405 @@ describe('article body renderer', () => {
   });
 });
 
+
+// ---- 7c. article reader layer: progress bar + <dialog> gallery lightbox ----
+function makeReaderDom() {
+  const doc = { activeElement: null };
+
+  function matches(el, sel) {
+    sel = String(sel || '').trim();
+    if (!sel) return false;
+    if (sel.includes(':not(')) {
+      if (sel.startsWith('[tabindex]')) {
+        return el.hasAttribute('tabindex') && el.getAttribute('tabindex') !== '-1';
+      }
+      return false;
+    }
+    if (sel === 'button') return el.tagName === 'BUTTON';
+    if (sel === '[href]') return el.hasAttribute('href');
+    if (sel === 'input' || sel === 'select' || sel === 'textarea') {
+      return el.tagName === sel.toUpperCase();
+    }
+    if (sel.startsWith('#')) return el.id === sel.slice(1);
+    if (sel.startsWith('.')) return el.classList.contains(sel.slice(1));
+    if (sel.startsWith('[') && sel.endsWith(']')) {
+      const inner = sel.slice(1, -1);
+      const eq = inner.indexOf('=');
+      if (eq === -1) return el.hasAttribute(inner);
+      const k = inner.slice(0, eq);
+      const v = inner.slice(eq + 1).replace(/^"|"$/g, '');
+      return el.getAttribute(k) === v;
+    }
+    if (/^[a-z][a-z0-9-]*$/i.test(sel)) return el.tagName === sel.toUpperCase();
+    return false;
+  }
+  function matchesAny(el, selector) {
+    return String(selector).split(',').some((s) => matches(el, s));
+  }
+  function makeText(text) {
+    return {
+      nodeType: 3,
+      _text: String(text),
+      parentNode: null,
+      get textContent() { return this._text; },
+    };
+  }
+  function make(tag) {
+    const el = {
+      nodeType: 1,
+      tagName: String(tag || 'div').toUpperCase(),
+      id: '',
+      _attrs: {},
+      _className: '',
+      style: {},
+      hidden: false,
+      disabled: false,
+      open: false,
+      inert: false,
+      tabIndex: 0,
+      children: [],
+      parentNode: null,
+      _listeners: {},
+      focusCalls: 0,
+      focus() { this.focusCalls++; doc.activeElement = this; },
+      click() { this.dispatch('click', { target: this, button: 0 }); },
+      appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+      setAttribute(k, v) {
+        v = String(v);
+        this._attrs[k] = v;
+        if (k === 'id') this.id = v;
+        if (k === 'class') this._className = v;
+      },
+      getAttribute(k) {
+        if (k === 'id') return this.id || null;
+        if (k === 'class') return this._className || null;
+        return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null;
+      },
+      hasAttribute(k) {
+        if (k === 'id') return !!this.id;
+        if (k === 'class') return !!this._className;
+        return Object.prototype.hasOwnProperty.call(this._attrs, k);
+      },
+      removeAttribute(k) {
+        delete this._attrs[k];
+        if (k === 'id') this.id = '';
+        if (k === 'class') this._className = '';
+      },
+      addEventListener(type, fn) {
+        (this._listeners[type] = this._listeners[type] || []).push(fn);
+      },
+      dispatch(type, ev) {
+        ev = ev || {};
+        ev.type = type;
+        ev.target = ev.target || this;
+        ev.preventDefault = ev.preventDefault || function () { this.defaultPrevented = true; };
+        ev.stopPropagation = ev.stopPropagation || function () { this.stopped = true; };
+        for (const fn of (this._listeners[type] || []).slice()) fn(ev);
+        return ev;
+      },
+      descendants(out) {
+        out = out || [];
+        for (const c of this.children) {
+          if (c.nodeType === 1) {
+            out.push(c);
+            if (c.descendants) c.descendants(out);
+          }
+        }
+        return out;
+      },
+      querySelectorAll(sel) {
+        return this.descendants().filter((n) => matchesAny(n, sel));
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      closest(sel) {
+        let n = this;
+        while (n && n.nodeType === 1) {
+          if (matchesAny(n, sel)) return n;
+          n = n.parentNode;
+        }
+        return null;
+      },
+      contains(node) {
+        let n = node;
+        while (n) {
+          if (n === this) return true;
+          n = n.parentNode;
+        }
+        return false;
+      },
+      getBoundingClientRect() { return { top: 0, height: 1000, width: 800 }; },
+      showModal() { this.open = true; },
+      close() {
+        if (!this.open) return;
+        this.open = false;
+        this.dispatch('close', { target: this });
+      },
+    };
+    Object.defineProperty(el, 'className', {
+      get() { return this._className; },
+      set(v) { this._className = String(v || ''); },
+    });
+    Object.defineProperty(el, 'classList', {
+      value: {
+        _list() { return new Set(String(el._className || '').split(/\s+/).filter(Boolean)); },
+        add(c) { const s = this._list(); s.add(c); el._className = [...s].join(' '); },
+        remove(c) { const s = this._list(); s.delete(c); el._className = [...s].join(' '); },
+        contains(c) { return this._list().has(c); },
+        toggle(c, force) {
+          const s = this._list();
+          const on = force === undefined ? !s.has(c) : !!force;
+          if (on) s.add(c); else s.delete(c);
+          el._className = [...s].join(' ');
+          return on;
+        },
+      },
+    });
+    Object.defineProperty(el, 'textContent', {
+      get() {
+        let out = this._text || '';
+        for (const c of this.children) out += c.textContent || '';
+        return out;
+      },
+      set(v) {
+        this._text = String(v == null ? '' : v);
+        this.children.length = 0;
+      },
+    });
+    return el;
+  }
+
+  doc.body = make('body');
+  doc.documentElement = make('html');
+  doc.body.parentNode = doc.documentElement;
+  doc.createElement = (tag) => make(tag);
+  doc.createElementNS = (ns, tag) => make(tag);
+  doc.getElementById = (id) => {
+    const all = [doc.body].concat(doc.body.descendants());
+    return all.find((n) => n.id === id) || null;
+  };
+  return { doc, make, makeText };
+}
+
+function loadArticleReader() {
+  const src = fs.readFileSync(path.join(ROOT, 'assets/js/article-reader.js'), 'utf8');
+  return new Function('window', src);
+}
+
+describe('article reader layer', () => {
+  it('progress bar appears only with content and tracks article position', () => {
+    const env = makeReaderDom();
+    const win = { document: env.doc, innerHeight: 800, scrollY: 0, requestAnimationFrame: (cb) => cb(), addEventListener() {} };
+    win.HTMLDialogElement = function () {};
+    win.HTMLDialogElement.prototype.showModal = function () {};
+    loadArticleReader()(win);
+    const R = win.MinimsaahArticleReader;
+
+    const emptyRoot = env.make('div');
+    R.init(emptyRoot);
+    assert.equal(env.doc.getElementById('mm-reading-progress'), null, 'no bar for empty content');
+
+    env.doc = makeReaderDom().doc;
+    const env2 = makeReaderDom();
+    win.document = env2.doc;
+    const root = env2.make('div');
+    root.textContent = 'Story content';
+    env2.doc.body.appendChild(root);
+    const res = R.init(root);
+    assert.equal(res.progress, true);
+    const bar = env2.doc.getElementById('mm-reading-progress');
+    assert.ok(bar, 'progress bar created');
+    assert.equal(bar.getAttribute('role'), 'progressbar');
+    assert.equal(bar.getAttribute('aria-valuemin'), '0');
+    assert.equal(bar.getAttribute('aria-valuemax'), '100');
+    assert.ok(Number(bar.getAttribute('aria-valuenow')) >= 0);
+    const fill = bar.querySelector('.mm-reading-progress-bar');
+    assert.ok(fill && /%$/.test(fill.style.width), 'fill width set');
+    assert.equal(R.init(root).reused, true, 'idempotent per root');
+    assert.equal(env2.doc.body.querySelectorAll('#mm-reading-progress').length, 1, 'single bar');
+  });
+
+  it('opens gallery in a native dialog with caption, counter and focus management', () => {
+    const env = makeReaderDom();
+    const { doc, make, makeText } = env;
+    const win = {
+      document: doc,
+      innerHeight: 800,
+      scrollY: 0,
+      requestAnimationFrame: (cb) => cb(),
+      addEventListener() {},
+    };
+    win.HTMLDialogElement = function () {};
+    win.HTMLDialogElement.prototype.showModal = function () {};
+    loadArticleReader()(win);
+    const R = win.MinimsaahArticleReader;
+
+    const root = make('div');
+    const gallery = make('div');
+    gallery.setAttribute('data-article-gallery', '1');
+    gallery.setAttribute('data-gallery-count', '2');
+    const links = [];
+    const caps = ['First caption', 'Second caption'];
+    const srcs = ['https://e.com/1.jpg', 'https://e.com/2.jpg'];
+    for (let i = 0; i < 2; i++) {
+      const item = make('figure');
+      item.className = 'article-figure article-gallery-item';
+      const link = make('a');
+      link.setAttribute('href', srcs[i]);
+      link.setAttribute('data-gallery-open', '1');
+      link.setAttribute('data-gallery-index', String(i));
+      const img = make('img');
+      img.setAttribute('src', srcs[i]);
+      img.setAttribute('alt', 'Alt ' + (i + 1));
+      img.complete = true;
+      img.naturalWidth = 100;
+      link.appendChild(img);
+      const cap = make('figcaption');
+      const label = make('span');
+      label.className = 'article-figure-label';
+      label.textContent = 'Fig. 0' + (i + 1);
+      cap.appendChild(label);
+      cap.appendChild(makeText(' ' + caps[i]));
+      item.appendChild(link);
+      item.appendChild(cap);
+      gallery.appendChild(item);
+      links.push(link);
+    }
+    root.appendChild(gallery);
+    doc.body.appendChild(root);
+
+    const init = R.init(root);
+    assert.equal(init.galleries, 1);
+    for (const l of links) assert.equal(l.getAttribute('aria-haspopup'), 'dialog');
+
+    doc.activeElement = links[0];
+    const ev = root.dispatch('click', { target: links[0], button: 0 });
+    assert.equal(ev.defaultPrevented, true, 'gallery click hijacked');
+    const dialog = doc.getElementById('mm-lightbox');
+    assert.ok(dialog, 'lightbox dialog created');
+    assert.equal(dialog.open, true, 'showModal opened');
+    assert.ok(doc.documentElement.classList.contains('mm-lightbox-open'));
+    assert.equal(root.inert, true, 'background inert');
+    assert.equal(dialog.querySelector('#mm-lightbox-img').getAttribute('src') || dialog.querySelector('#mm-lightbox-img').src, srcs[0]);
+    assert.equal(dialog.querySelector('#mm-lightbox-img').alt, 'Alt 1');
+    assert.equal(dialog.querySelector('#mm-lightbox-counter').textContent, '1 / 2');
+    assert.equal(dialog.querySelector('#mm-lightbox-caption').textContent, 'First caption');
+    assert.equal(doc.activeElement, dialog.querySelector('[data-lightbox-close]'), 'focus moves into dialog');
+
+    // Keyboard navigation + Tab wrap.
+    dialog.dispatch('keydown', { key: 'ArrowRight' });
+    assert.equal(dialog.querySelector('#mm-lightbox-counter').textContent, '2 / 2');
+    assert.equal(dialog.querySelector('#mm-lightbox-img').alt, 'Alt 2');
+    dialog.dispatch('keydown', { key: 'ArrowLeft' });
+    assert.equal(dialog.querySelector('#mm-lightbox-counter').textContent, '1 / 2');
+
+    const zoom = dialog.querySelector('[data-lightbox-zoom]');
+    const closeBtn = dialog.querySelector('[data-lightbox-close]');
+    const nextBtn = dialog.querySelector('[data-lightbox-next]');
+    doc.activeElement = nextBtn;
+    const tabEv = dialog.dispatch('keydown', { key: 'Tab' });
+    assert.equal(tabEv.defaultPrevented, true, 'Tab wraps at last control');
+    assert.equal(doc.activeElement, zoom, 'focus wrapped to first control');
+    const shiftTabEv = dialog.dispatch('keydown', { key: 'Tab', shiftKey: true });
+    assert.equal(shiftTabEv.defaultPrevented, true, 'Shift+Tab wraps at first control');
+    assert.equal(doc.activeElement, nextBtn);
+
+    // Zoom via button, image click and wheel.
+    zoom.click();
+    assert.ok(dialog.classList.contains('is-zoomed'));
+    assert.equal(zoom.getAttribute('aria-pressed'), 'true');
+    assert.equal(zoom.getAttribute('aria-label'), 'Zoom out');
+    zoom.click();
+    assert.ok(!dialog.classList.contains('is-zoomed'));
+    const stage = dialog.querySelector('.mm-lightbox-stage');
+    const wheelIn = stage.dispatch('wheel', { deltaY: -120 });
+    assert.equal(wheelIn.defaultPrevented, true);
+    assert.ok(dialog.classList.contains('is-zoomed'));
+    stage.dispatch('wheel', { deltaY: 120 });
+    assert.ok(!dialog.classList.contains('is-zoomed'), 'wheel out resets zoom');
+
+    // Touch swipe moves between images.
+    dialog.dispatch('touchstart', { touches: [{ clientX: 200, clientY: 200 }] });
+    dialog.dispatch('touchend', { changedTouches: [{ clientX: 100, clientY: 202 }] });
+    assert.equal(dialog.querySelector('#mm-lightbox-counter').textContent, '2 / 2');
+    dialog.dispatch('touchstart', { touches: [{ clientX: 100, clientY: 200 }] });
+    dialog.dispatch('touchend', { changedTouches: [{ clientX: 200, clientY: 201 }] });
+    assert.equal(dialog.querySelector('#mm-lightbox-counter').textContent, '1 / 2');
+    // Short or vertical swipes do nothing.
+    dialog.dispatch('touchstart', { touches: [{ clientX: 100, clientY: 100 }] });
+    dialog.dispatch('touchend', { changedTouches: [{ clientX: 120, clientY: 101 }] });
+    assert.equal(dialog.querySelector('#mm-lightbox-counter').textContent, '1 / 2');
+
+    // Escape closes, clears zoom/background and restores focus to the trigger.
+    dialog.dispatch('keydown', { key: 'Escape' });
+    assert.equal(dialog.open, false);
+    assert.ok(!doc.documentElement.classList.contains('mm-lightbox-open'));
+    assert.equal(root.inert, false);
+    assert.equal(doc.activeElement, links[0], 'focus restored to trigger');
+
+    // Backdrop click closes too.
+    root.dispatch('click', { target: links[1], button: 0 });
+    assert.equal(dialog.open, true);
+    assert.equal(dialog.querySelector('#mm-lightbox-counter').textContent, '2 / 2', 'opens at clicked image');
+    dialog.dispatch('click', { target: dialog });
+    assert.equal(dialog.open, false);
+
+    // Native cancel event closes via the same path.
+    root.dispatch('click', { target: links[0], button: 0 });
+    assert.equal(dialog.open, true);
+    dialog.dispatch('cancel', {});
+    assert.equal(dialog.open, false);
+    assert.equal(doc.activeElement, links[0]);
+    assert.ok(closeBtn && nextBtn, 'controls exist');
+  });
+
+  it('falls back to plain links when native dialog is unsupported', () => {
+    const env = makeReaderDom();
+    const win = { document: env.doc, innerHeight: 800, scrollY: 0, requestAnimationFrame: (cb) => cb(), addEventListener() {} };
+    loadArticleReader()(win);
+    const R = win.MinimsaahArticleReader;
+    assert.equal(R._isDialogSupported(), false);
+    const root = env.make('div');
+    const gallery = env.make('div');
+    gallery.setAttribute('data-article-gallery', '1');
+    const link = env.make('a');
+    link.setAttribute('data-gallery-open', '1');
+    link.setAttribute('href', 'https://e.com/1.jpg');
+    gallery.appendChild(link);
+    root.appendChild(gallery);
+    env.doc.body.appendChild(root);
+    const res = R.init(root);
+    assert.equal(res.galleries, 0);
+    const ev = root.dispatch('click', { target: link, button: 0 });
+    assert.notEqual(ev.defaultPrevented, true, 'plain link keeps working');
+    assert.equal(env.doc.getElementById('mm-lightbox'), null, 'no dialog created');
+  });
+
+  it('reader assets carry accessible dialog, keyboard, swipe, zoom and reduced-motion rules', () => {
+    const js = fs.readFileSync(path.join(ROOT, 'assets/js/article-reader.js'), 'utf8');
+    assert.ok(js.includes("setAttribute('role', 'progressbar')"));
+    assert.ok(js.includes("setAttribute('aria-valuenow'"));
+    assert.ok(js.includes("createElement('dialog')"));
+    assert.ok(js.includes('showModal()'));
+    assert.ok(js.includes('mm-lightbox-open'));
+    assert.ok(js.includes("key === 'Escape'") && js.includes("key === 'ArrowLeft'") && js.includes("key === 'ArrowRight'"));
+    assert.ok(js.includes("key === 'Tab'"));
+    assert.ok(js.includes("addEventListener('touchstart'") && js.includes("addEventListener('touchend'"));
+    assert.ok(js.includes("addEventListener('wheel'"));
+    assert.ok(js.includes("classList.toggle('is-zoomed'"));
+    assert.ok(js.includes('aria-pressed'));
+    assert.ok(js.includes('naturalWidth === 0'), 'broken image falls back to the plain link');
+    assert.ok(js.includes('restoreFocus'));
+    assert.ok(js.includes('inert = true'));
+    const css = fs.readFileSync(path.join(ROOT, 'assets/css/article-reader.css'), 'utf8');
+    assert.ok(css.includes('.mm-reading-progress'));
+    assert.ok(css.includes('position: fixed'));
+    assert.ok(css.includes('dialog.mm-lightbox'));
+    assert.ok(css.includes('::backdrop'));
+    assert.ok(css.includes('is-zoomed'));
+    assert.ok(css.includes('safe-area-inset'));
+    assert.ok(css.includes('prefers-reduced-motion'));
+  });
+});
 
 // ---- 8a. media.js loading + admin publish guards ----
 describe('media wiring and admin guards', () => {
@@ -939,6 +1509,18 @@ describe('media wiring and admin guards', () => {
       Array.from({ length: 31 }, (_, i) => `![A${i}](https://e.com/${i}.jpg "C"){width=10 height=10}`).join('\n')
     );
     assert.equal(tooMany.issues[0].reason, 'too-many-inline-figures');
+
+    const loose = audit.auditInlineFigures(AB, '(https://e.com/legacy.png)');
+    assert.equal(loose.figures.length, 1, 'loose URL still counts as a figure');
+    assert.equal(loose.figures[0].loose, true);
+    assert.equal(loose.issues[0].reason, 'loose-inline-url');
+
+    const malformed = audit.auditInlineFigures(AB, '![Broken](https://e.com/missing.png');
+    assert.equal(malformed.figures.length, 0);
+    assert.equal(malformed.issues[0].reason, 'malformed-inline-figure');
+
+    const prose = audit.auditInlineFigures(AB, 'Photo: https://e.com/inline.png is in this line');
+    assert.equal(prose.issues[0].reason, 'inline-url-in-text');
   });
 
   it('admin article form manages alt, captions, dimensions and figure order', () => {
@@ -947,11 +1529,67 @@ describe('media wiring and admin guards', () => {
       assert.ok(t.includes(`id="${id}"`), `missing #${id}`);
     }
     assert.ok(t.includes('serializeFigure'), 'writes the extended figure token');
-    assert.ok(t.includes('listFigures'), 'reads figures back');
+    assert.ok(t.includes('currentAnalysis'), 'reads figures back through the shared analyzer');
     assert.ok(t.includes('moveFigure'), 'reorders figures');
     assert.ok(t.includes('removeFigure'), 'removes figures');
     assert.ok(t.includes('bodyFigures'), 'validates figures before save');
     assert.ok(t.includes("cStatus.value==='PUBLISHED'"), 'publish-only figure guards');
+  });
+
+  it('admin article form ships live preview, validation, picker and paste guard', () => {
+    const t = fs.readFileSync(path.join(ROOT, 'admin/article-form.html'), 'utf8');
+    for (const id of [
+      'preview-panel', 'body-preview', 'checklist', 'check-items', 'preview-close',
+      'add-image', 'inline-editor', 'media-modal', 'media-grid', 'pick-image',
+    ]) {
+      assert.ok(t.includes(`id="${id}"`), `missing #${id}`);
+    }
+    assert.ok(t.includes('analyze('), 'shared body analysis');
+    assert.ok(t.includes('loose-image-url'), 'warns about loose URLs');
+    assert.ok(t.includes('malformed-figure'), 'warns about broken tokens');
+    assert.ok(t.includes("addEventListener('paste'"), 'intercepts pasted image URLs');
+    assert.ok(t.includes('ensureFigureHealth'), 'checks images before publishing');
+    assert.ok(t.includes('startFigureEdit'), 'fixes figures from the checklist');
+    assert.ok(t.includes('openMediaPicker'), 'in-form media picker');
+    assert.ok(t.includes('supaList'), 'picker reads the media table');
+    assert.ok(t.includes("searchFields:['original_name','filename','alt','caption']"), 'picker search fields');
+    assert.ok(t.includes('limit:48'), 'picker pages 48 at a time');
+    assert.ok(t.includes('Adjacent figures form a gallery'), 'gallery copy');
+  });
+
+  it('admin media picker supports debounced search, paging, upload and focus trap', () => {
+    const t = fs.readFileSync(path.join(ROOT, 'admin/article-form.html'), 'utf8');
+    for (const id of [
+      'media-search', 'media-prev', 'media-next', 'media-page-info', 'media-status',
+      'media-upload', 'media-upload-btn', 'media-close',
+    ]) {
+      assert.ok(t.includes(`id="${id}"`), `missing #${id}`);
+    }
+    assert.ok(t.includes('},250);'), 'debounced search');
+    assert.ok(t.includes('mediaQuery=String(mediaSearch.value'), 'sanitized query');
+    assert.ok(t.includes('var seq=++mediaReqSeq'), 'stale response guard');
+    assert.ok(t.includes('mediaLastFocus'), 'focus restore');
+    assert.ok(t.includes('mediaModal.contains(active)'), 'focus trap');
+    assert.ok(t.includes("if(e.key==='Escape')"), 'Escape closes the picker');
+    assert.ok(t.includes('Admin.supaUpload(f,null,{imagesOnly:true})'), 'upload inside the picker');
+    assert.ok(t.includes('mediaLoadMedia') || t.includes('function loadMedia'), 'paged load');
+    assert.ok(t.includes('mediaUploading'), 'picker upload busy state');
+  });
+
+  it('admin article form guards dirty work, double-submits and metadata length', () => {
+    const t = fs.readFileSync(path.join(ROOT, 'admin/article-form.html'), 'utf8');
+    assert.ok(t.includes("window.addEventListener('beforeunload'"), 'unsaved-changes guard');
+    assert.ok(t.includes('e.preventDefault()') && t.includes("e.returnValue=''"), 'browser prompt');
+    assert.ok(t.includes('dirty=false'), 'cleared after successful save');
+    assert.ok(t.includes('function markDirty()'), 'shared dirty helper');
+    for (const flag of ['mediaUploading', 'inlineUploading', 'inlineInserting', 'coverUploading']) {
+      assert.ok(t.includes(`var ${flag}=false`), `busy flag ${flag}`);
+    }
+    assert.ok(t.includes('id="inline-alt" maxlength="300"'), 'alt length cap');
+    assert.ok(t.includes('id="inline-caption" maxlength="300"'), 'caption length cap');
+    assert.ok(t.includes('alt.length>300') && t.includes('caption.length>300'), 'JS enforces caps');
+    assert.ok(t.includes("max:100000"), 'body character cap');
+    assert.ok(t.includes('FIGURE_LIMIT'), 'figure count cap');
   });
 
   it('admin upload measures images, caps delivery size and stores dimensions', () => {
@@ -1562,11 +2200,19 @@ describe('api/admin/delete door', () => {
   });
 });
 
-// ---- 7b. upload-approve door (no network; validation paths only) ----
-describe('api/upload-approve door', () => {
-  let upHandler;
+// ---- 7c. media upload doors: shared policy, signed intent + finalize ----
+describe('media upload doors and policy', () => {
+  let intentHandler;
+  let finalizeHandler;
+  let policy;
+  let normalize;
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
   before(async () => {
-    ({ default: upHandler } = await import('../api/upload-approve.js'));
+    ({ default: intentHandler } = await import('../api/media/upload-intent.js'));
+    ({ default: finalizeHandler } = await import('../api/media/finalize.js'));
+    policy = await import('../api/lib/mediaPolicy.js');
+    normalize = await import('../api/lib/imageNormalize.js');
   });
 
   function mockRes() {
@@ -1589,28 +2235,34 @@ describe('api/upload-approve door', () => {
     });
   }
 
-  it('answers OPTIONS preflight with 204 + no-store', async () => {
-    const res = mockRes();
-    await upHandler({ method: 'OPTIONS', headers: {} }, res);
-    assert.equal(res.statusCode, 204);
-    assert.equal(res.ended, true);
-    assert.equal(res.headers['Cache-Control'], 'no-store');
+  it('both doors answer OPTIONS preflight with 204 + no-store', async () => {
+    for (const handler of [intentHandler, finalizeHandler]) {
+      const res = mockRes();
+      await handler({ method: 'OPTIONS', headers: {} }, res);
+      assert.equal(res.statusCode, 204);
+      assert.equal(res.ended, true);
+      assert.equal(res.headers['Cache-Control'], 'no-store');
+    }
   });
 
-  it('rejects non-POST with 405', async () => {
-    const res = mockRes();
-    await upHandler({ method: 'GET', headers: {} }, res);
-    assert.equal(res.statusCode, 405);
+  it('both doors reject non-POST with 405', async () => {
+    for (const handler of [intentHandler, finalizeHandler]) {
+      const res = mockRes();
+      await handler({ method: 'GET', headers: {} }, res);
+      assert.equal(res.statusCode, 405);
+    }
   });
 
-  it('rejects missing token with 401', async () => {
-    const res = mockRes();
-    await upHandler({ method: 'POST', headers: {}, body: {} }, res);
-    assert.equal(res.statusCode, 401);
-    assert.deepEqual(res.body, { error: 'Unauthorized' });
+  it('both doors reject a missing bearer token with 401 before touching the network', async () => {
+    for (const handler of [intentHandler, finalizeHandler]) {
+      const res = mockRes();
+      await handler({ method: 'POST', headers: {}, body: {} }, res);
+      assert.equal(res.statusCode, 401);
+      assert.deepEqual(res.body, { error: 'Unauthorized' });
+    }
   });
 
-  it('returns 500 without server env', async () => {
+  it('both doors return 500 without server env', async () => {
     const keep = {
       url: process.env.SUPABASE_URL,
       anon: process.env.SUPABASE_ANON_KEY,
@@ -1620,12 +2272,15 @@ describe('api/upload-approve door', () => {
     delete process.env.SUPABASE_ANON_KEY;
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     try {
-      const res = mockRes();
-      await upHandler(
-        { method: 'POST', headers: { authorization: 'Bearer x' }, body: {} },
-        res
-      );
-      assert.equal(res.statusCode, 500);
+      for (const handler of [intentHandler, finalizeHandler]) {
+        const res = mockRes();
+        await handler(
+          { method: 'POST', headers: { authorization: 'Bearer x' }, body: {} },
+          res
+        );
+        assert.equal(res.statusCode, 500);
+        assert.equal(res.body.error, 'Server not configured');
+      }
     } finally {
       if (keep.url !== undefined) process.env.SUPABASE_URL = keep.url;
       if (keep.anon !== undefined) process.env.SUPABASE_ANON_KEY = keep.anon;
@@ -1633,17 +2288,18 @@ describe('api/upload-approve door', () => {
     }
   });
 
-  it('upload validation: images', async () => {
-    const { checkFile } = await import('../api/upload-approve.js');
+  it('upload validation: images', () => {
+    const { checkFile } = policy;
     assert.equal(checkFile('image', 'photo.jpg', 'image/jpeg', 1000), '');
     assert.equal(checkFile('image', 'photo.JPG', 'image/jpeg', 8 * 1024 * 1024), '');
     assert.ok(checkFile('image', 'photo.jpg', 'image/jpeg', 8 * 1024 * 1024 + 1).includes('8 MB'));
     assert.ok(checkFile('image', 'photo.png', 'application/octet-stream', 100).includes('Only image'));
     assert.ok(checkFile('image', 'evil.svg', 'image/svg+xml', 100).includes('not allowed'));
+    assert.ok(checkFile('image', 'x.jpg', 'image/jpeg', 0).includes('Bad request'));
   });
 
-  it('upload validation: library (video 50 MB, docs, active content denied)', async () => {
-    const { checkFile } = await import('../api/upload-approve.js');
+  it('upload validation: library (video 50 MB, docs, active content denied)', () => {
+    const { checkFile } = policy;
     assert.equal(checkFile('library', 'clip.mp4', 'video/mp4', 50 * 1024 * 1024), '');
     assert.ok(checkFile('library', 'clip.mp4', 'video/mp4', 50 * 1024 * 1024 + 1).includes('50 MB'));
     assert.equal(checkFile('library', 'doc.pdf', 'application/pdf', 1000), '');
@@ -1652,11 +2308,112 @@ describe('api/upload-approve door', () => {
     assert.ok(checkFile('library', 'app.js', 'application/javascript', 10).includes('not allowed'));
     assert.ok(checkFile('library', 'x.mp4', 'video/mp4', 0).includes('Bad request'));
     assert.ok(checkFile('weird', 'x.jpg', 'image/jpeg', 10).includes('Bad request'));
+    assert.ok(checkFile('image', 'bad\nname.jpg', 'image/jpeg', 10).includes('Bad request'));
+    assert.ok(checkFile('image', 'a'.repeat(201) + '.jpg', 'image/jpeg', 10).includes('Bad request'));
   });
 
-  it('upload caps parity: door mirrors admin/js/admin.js exactly', () => {
-    const door = fs.readFileSync(path.join(ROOT, 'api/upload-approve.js'), 'utf8');
-    const admin = fs.readFileSync(path.join(ROOT, 'admin/js/admin.js'), 'utf8');
+  it('detectMagic sniffs real bytes (AVIF before HEIC/MP4, docs, video)', () => {
+    const ftyp = (brand, compat) => {
+      const b = Buffer.alloc(32, 0);
+      b.write('ftyp', 4, 'ascii');
+      b.write(brand, 8, 'ascii');
+      if (compat) b.write(compat, 16, 'ascii');
+      return b;
+    };
+    assert.equal(policy.detectMagic(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
+    assert.equal(policy.detectMagic(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'image/png');
+    assert.equal(policy.detectMagic(Buffer.from('GIF89a')), 'image/gif');
+    assert.equal(policy.detectMagic(Buffer.from('RIFF\0\0\0\0WEBP')), 'image/webp');
+    assert.equal(policy.detectMagic(Buffer.from('%PDF-1.7')), 'application/pdf');
+    assert.equal(policy.detectMagic(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])), 'application/msword');
+    assert.equal(policy.detectMagic(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'application/zip');
+    assert.equal(policy.detectMagic(ftyp('avif')), 'image/avif');
+    assert.equal(policy.detectMagic(ftyp('mif1', 'avif')), 'image/avif', 'compatible brand wins over generic mif1');
+    assert.equal(policy.detectMagic(ftyp('heic')), 'image/heic');
+    assert.equal(policy.detectMagic(ftyp('qt  ')), 'video/quicktime');
+    assert.equal(policy.detectMagic(ftyp('isom')), 'video/mp4');
+    assert.equal(policy.detectMagic(Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0])), 'video/webm');
+    assert.equal(policy.detectMagic(Buffer.from('OggS\0')), 'video/ogg');
+    assert.equal(policy.detectMagic(new Uint8Array(0)), '');
+    assert.equal(policy.detectMagic(Buffer.from('plain text')), '');
+  });
+
+  it('verifyContent rejects mismatches and active content; canonicalMime is server-derived', () => {
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]);
+    assert.equal(policy.verifyContent('image', 'a.jpg', 'image/jpeg', jpeg), '');
+    // Images are re-encoded by sharp in finalize, so the final type is server-derived.
+    assert.equal(policy.verifyContent('image', 'a.png', 'image/png', jpeg), '');
+    assert.equal(policy.verifyContent('library', 'clip.mp4', 'video/mp4', Buffer.from('%PDF-1.7')), 'File content does not match its type');
+    assert.equal(policy.verifyContent('library', 'doc.pdf', 'application/pdf', jpeg), 'File content does not match its type');
+    assert.equal(policy.verifyContent('image', 'a.svg', 'image/svg+xml', Buffer.from('<svg>')), 'Bad request');
+    assert.equal(policy.verifyContent('image', 'a.jpg', 'image/jpeg', Uint8Array.from([1, 2, 3, 4])), 'File content is not a supported type');
+    assert.equal(policy.verifyContent('library', 'clip.mp4', 'video/mp4', Buffer.from([0, 0, 0, 0, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])), '');
+    assert.equal(policy.verifyContent('library', 'doc.pdf', 'application/pdf', Buffer.from('%PDF-1.7')), '');
+    assert.equal(policy.verifyContent('library', 'x.html', 'text/html', Buffer.from('<html>')), 'Bad request');
+    assert.equal(policy.maxBytesFor('image', 'a.jpg', 'image/jpeg'), 8 * 1024 * 1024);
+    assert.equal(policy.maxBytesFor('library', 'clip.mp4', 'video/mp4'), 50 * 1024 * 1024);
+    assert.equal(policy.canonicalMime('library', 'clip.mov'), 'video/quicktime');
+    assert.equal(policy.canonicalMime('library', 'doc.docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    assert.equal(policy.canonicalMime('library', 'x.pdf'), 'application/pdf');
+    assert.equal(policy.canonicalMime('image', 'x.jpg'), 'application/octet-stream');
+  });
+
+  it('normalizeImage caps edge, strips EXIF/GPS and re-encodes', async () => {
+    const { default: sharp } = await import('sharp');
+    const input = await sharp({
+      create: { width: 3000, height: 1500, channels: 3, background: { r: 20, g: 80, b: 120 } },
+    }).jpeg().withExif({ IFD0: { Copyright: 'Secret', Artist: 'Tester' } }).toBuffer();
+    assert.ok((await sharp(input).metadata()).exif, 'fixture carries EXIF');
+    const out = await normalize.normalizeImage(input);
+    assert.equal(out.width, 2000);
+    assert.equal(out.height, 1000);
+    assert.equal(out.mime, 'image/jpeg');
+    assert.equal(out.ext, '.jpg');
+    assert.ok(out.size <= policy.IMAGE_MAX_BYTES);
+    const meta = await sharp(out.buffer).metadata();
+    assert.ok(!meta.exif, 'EXIF/GPS stripped');
+    assert.ok(!out.buffer.includes(Buffer.from('Secret')), 'no metadata payload survives');
+  });
+
+  it('normalizeImage preserves animated GIF frames and dimensions', async () => {
+    const { default: sharp } = await import('sharp');
+    const w = 4;
+    const h = 4;
+    const raw = Buffer.alloc(w * h * 4 * 2, 255);
+    for (let i = 0; i < w * h; i++) { raw[i * 4] = 255; raw[i * 4 + 1] = 0; raw[i * 4 + 2] = 0; }
+    for (let i = w * h; i < w * h * 2; i++) { raw[i * 4] = 0; raw[i * 4 + 1] = 0; raw[i * 4 + 2] = 255; }
+    const gif = await sharp(raw, {
+      raw: { width: w, height: h * 2, channels: 4, pageHeight: h },
+    }).gif({ loop: 0 }).toBuffer();
+    assert.equal((await sharp(gif, { animated: true }).metadata()).pages, 2);
+    const out = await normalize.normalizeImage(gif);
+    assert.equal(out.mime, 'image/gif');
+    assert.equal(out.ext, '.gif');
+    assert.equal(out.width, 4);
+    assert.equal(out.height, 4);
+    const meta = await sharp(out.buffer, { animated: true }).metadata();
+    assert.equal(meta.pages, 2, 'animation frames preserved');
+  });
+
+  it('normalizeImage rejects non-images, non-allowlisted formats and pixel bombs', async () => {
+    const { default: sharp } = await import('sharp');
+    await assert.rejects(() => normalize.normalizeImage(Buffer.from('not an image')), /could not be read/);
+    const tiff = await sharp({
+      create: { width: 20, height: 10, channels: 3, background: '#123456' },
+    }).tiff().toBuffer();
+    await assert.rejects(() => normalize.normalizeImage(tiff), /Only image files/);
+    const png = await sharp({
+      create: { width: 200, height: 100, channels: 3, background: '#123456' },
+    }).png().toBuffer();
+    await assert.rejects(
+      () => normalize.normalizeImage(png, { maxPixels: 1000 }),
+      /could not be read|dimensions are too large/
+    );
+  });
+
+  it('mediaPolicy caps mirror admin/js/admin.js exactly', () => {
+    const policySrc = read('api/lib/mediaPolicy.js');
+    const admin = read('admin/js/admin.js');
     for (const lit of [
       "'.jpg'", "'.jpeg'", "'.png'", "'.gif'", "'.webp'", "'.avif'",
       "'.mp4'", "'.webm'", "'.mov'", "'.m4v'", "'.ogg'",
@@ -1664,25 +2421,97 @@ describe('api/upload-approve door', () => {
       "'.svg'", "'.html'", "'.php'", "'.exe'", "'.sh'", "'.ps1'",
       '8 * 1024 * 1024', '50 * 1024 * 1024',
     ]) {
-      assert.ok(door.includes(lit), `door must contain ${lit}`);
+      assert.ok(policySrc.includes(lit), `mediaPolicy must contain ${lit}`);
       assert.ok(admin.includes(lit), `admin.js must contain ${lit}`);
     }
+    assert.equal(policy.BODY_MAX_CHARS, 100000);
+    assert.equal(policy.FIGURE_LIMIT, 30);
+    assert.equal(policy.UPLOAD_INTENT_LIMIT, 10);
   });
 
-  it('session-only identity: no localStorage fallback in privileged paths', () => {
-    const admin = fs.readFileSync(path.join(ROOT, 'admin/js/admin.js'), 'utf8');
-    assert.ok(!admin.includes('|| me.id'), 'author/uploader must come from the live session only');
-    assert.ok(admin.includes('/api/upload-approve'), 'uploads must pass the approval door');
+  it('upload-intent door: DB role gate, durable 10/10min cap, single server-chosen path', () => {
+    const src = read('api/media/upload-intent.js');
+    assert.ok(!src.includes('.user_metadata'), 'metadata fallback must be gone');
+    assert.ok(!src.includes('.single('), 'profile read must not swallow zero rows');
+    assert.ok(src.includes('staffDecision'), 'shared decision in use');
+    assert.ok(src.includes('maybeSingle'), 'missing row must be visible');
+    assert.ok(src.includes("../lib/staffAccess.js"), 'imports shared module');
+    assert.ok(src.includes("'JOURNALIST'") && src.includes("'VIDEOGRAPHER'"), 'all four staff roles');
+    assert.ok(src.includes("from('media_upload_intents')"), 'durable intent ledger');
+    assert.ok(src.includes(".gte('created_at', since)"), 'rolling window count');
+    assert.ok(src.includes('UPLOAD_INTENT_LIMIT'), 'durable cap constant');
+    assert.ok(src.includes("res.setHeader('Retry-After', '600')"), 'rate limit signals retry');
+    assert.ok(src.includes('createSignedUploadUrl'), 'mints signed upload URL server-side');
+    assert.ok(src.includes("'incoming/' + intentId + ext"), 'server-chosen incoming path');
+    assert.ok(src.includes('actor_id: user.id') && src.includes("source: 'verified'"), 'audit identity stamped');
+    assert.ok(src.includes("'upload_approved'") && src.includes("'upload_rejected'"));
+  });
+
+  it('finalize door: ownership + expiry + claim, sharp normalize, server-derived row', () => {
+    const src = read('api/media/finalize.js');
+    assert.ok(!src.includes('.user_metadata'), 'metadata fallback must be gone');
+    assert.ok(!src.includes('.single('), 'profile read must not swallow zero rows');
+    assert.ok(src.includes('staffDecision'), 'shared decision in use');
+    assert.ok(src.includes('maybeSingle'), 'missing row must be visible');
+    assert.ok(src.includes("../lib/staffAccess.js"), 'imports shared module');
+    assert.ok(src.includes('UUID_RE.test(intentId)'), 'intent id validated');
+    assert.ok(src.includes('intent.user_id !== user.id'), 'ownership enforced');
+    assert.ok(src.includes("intent.status === 'finalized'"), 'idempotent repeat returns stored result');
+    assert.ok(src.includes('expiresMs <= Date.now()'), 'expiry enforced');
+    assert.ok(src.includes(".eq('status', 'pending')"), 'atomic claim');
+    assert.ok(src.includes('.download(intent.storage_path)'), 'service-role download');
+    assert.ok(src.includes('verifyContent('), 'magic-byte gate');
+    assert.ok(src.includes('normalizeImage(bytes)'), 'sharp normalization');
+    assert.ok(src.includes('.upload(finalFilename, bytes'), 'fresh server-chosen final object');
+    assert.ok(src.includes("from('media').insert"), 'media row inserted server-side');
+    assert.ok(src.includes('width: finalWidth') && src.includes('height: finalHeight'), 'dimensions server-derived');
+    assert.ok(src.includes('mime_type: finalMime') && src.includes('size: finalSize'), 'type/size server-derived');
+    assert.ok(src.includes('uploader_id: user.id'), 'uploader bound to verified caller');
+    assert.ok(src.includes('removeObjects([intent.storage_path])'), 'incoming temp object cleaned up');
+    assert.ok(src.includes('actor_id: user.id') && src.includes("source: 'verified'"), 'audit identity stamped');
+  });
+
+  it('admin upload flow: intent -> signed upload -> finalize, no direct browser writes', () => {
+    const admin = read('admin/js/admin.js');
+    assert.ok(admin.includes('/api/media/upload-intent'), 'intent door called');
+    assert.ok(admin.includes('/api/media/finalize'), 'finalize door called');
+    assert.ok(admin.includes('uploadToSignedUrl(intent.path, intent.token'), 'browser uses signed path only');
+    assert.ok(admin.includes('uploadDoor('), 'door helper in use');
+    assert.ok(!admin.includes('/api/upload-approve'), 'old advisory door removed');
+    assert.ok(!/\.from\(['"]media['"]\)/.test(admin), 'no browser media writes');
+    assert.ok(!/\.upload\(/.test(admin), 'no direct browser Storage upload');
+    assert.ok(!admin.includes('|| me.id'), 'author/uploader from live session only');
     assert.ok(admin.includes("addEventListener('storage'"), 'cross-tab logout sync must exist');
+    assert.ok(admin.includes("'Authorization': 'Bearer ' + accessToken"), 'live token rides door calls');
   });
 
-  it('media rows bind uploader_id to the caller at the database', () => {
-    const rls = fs.readFileSync(path.join(ROOT, 'supabase/rls.sql'), 'utf8');
-    assert.ok(rls.includes('uploader_id = (auth.uid())::text'), 'staff_insert_media must bind uploader_id');
-    const hardening = fs.readFileSync(path.join(ROOT, 'supabase/hardening.sql'), 'utf8');
-    assert.ok(hardening.includes('MEDIA-INSERT-UNBOUND'), 'hardening must detect an unbound media insert');
-    const audit = fs.readFileSync(path.join(ROOT, 'supabase/audit.sql'), 'utf8');
-    assert.ok(audit.includes("'upload_approved'"), 'audit allow-list must admit approval rows');
+  it('admin requireAuth gates on DB role + ACTIVE, signs out denials, keeps MFA', () => {
+    const admin = read('admin/js/admin.js');
+    assert.ok(admin.includes("from('users').select('role,status')"), 'DB profile read');
+    assert.ok(admin.includes("profile.status !== 'ACTIVE'"), 'ACTIVE required');
+    assert.ok(admin.includes('isStaffRole(profile.role)'), 'staff role required');
+    assert.ok(admin.includes('sb.auth.signOut()'), 'denied session signed out');
+    assert.ok(admin.includes('getAuthenticatorAssuranceLevel'), 'MFA gate preserved');
+    assert.ok(!admin.includes('.user_metadata'), 'metadata role never used');
+  });
+
+  it('login page auto-redirect and sign-in gate on DB profile, audit denials, keep MFA', () => {
+    const login = read('admin/login.html');
+    assert.ok(login.includes("sb0.from('users').select('role,status')"), 'auto-redirect reads DB row');
+    assert.ok(login.includes("sb.from('users').select('role,status,first_name,last_name')"), 'post-login reads DB row');
+    assert.ok(login.includes("p.status === 'ACTIVE'"), 'ACTIVE required');
+    assert.ok(login.includes("audit('login_denied', email)"), 'denial audited');
+    assert.ok(login.includes('sb0.auth.signOut()') && login.includes('await sb.auth.signOut()'), 'denials signed out');
+    assert.ok(login.includes('getAuthenticatorAssuranceLevel'), 'MFA gate preserved');
+    assert.ok(login.includes('listFactors'), 'MFA factors inspected');
+    assert.ok(!login.includes('u.user_metadata.role'), 'metadata role never used');
+  });
+
+  it('settings boss check requires DB ACTIVE OWNER/EDITOR', () => {
+    const settings = read('admin/settings.html');
+    assert.ok(settings.includes("from('users').select('role,status')"));
+    assert.ok(settings.includes("p.status === 'ACTIVE'"));
+    assert.ok(settings.includes("['OWNER', 'EDITOR']"));
   });
 });
 
@@ -2449,7 +3278,8 @@ describe('phase 1 staff access decision', () => {
 describe('phase 1 doors and SQL guards', () => {
   const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const DELETE = read('api/admin/delete.js');
-  const UPLOAD = read('api/upload-approve.js');
+  const UPLOAD_INTENT = read('api/media/upload-intent.js');
+  const UPLOAD_FINALIZE = read('api/media/finalize.js');
   const RLS = read('supabase/rls.sql');
   const AUDIT = read('supabase/audit.sql');
   const P1 = read('supabase/phase1_hardening.sql');
@@ -2470,13 +3300,15 @@ describe('phase 1 doors and SQL guards', () => {
     assert.ok(DELETE.includes("'no-status'") || DELETE.includes("decision.reason === 'suspended'"), 'suspension has its own audit outcome');
   });
 
-  it('upload door: DB profile only, no metadata fallback, no swallow-read', () => {
-    assert.ok(!UPLOAD.includes('user.user_metadata'), 'metadata fallback must be gone');
-    assert.ok(!UPLOAD.includes('.single('), 'profile read must not be .single()');
-    assert.ok(UPLOAD.includes('staffDecision'), 'shared decision in use');
-    assert.ok(UPLOAD.includes('maybeSingle'), 'missing row must be visible');
-    assert.ok(UPLOAD.includes("./lib/staffAccess.js"), 'imports the shared module');
-    assert.ok(UPLOAD.includes("'JOURNALIST'") && UPLOAD.includes("'VIDEOGRAPHER'"), 'all four staff roles allowed on this door');
+  it('media doors: DB profile only, no metadata fallback, no swallow-read', () => {
+    for (const [name, src] of [['upload-intent', UPLOAD_INTENT], ['finalize', UPLOAD_FINALIZE]]) {
+      assert.ok(!src.includes('.user_metadata'), `${name}: metadata fallback must be gone`);
+      assert.ok(!src.includes('.single('), `${name}: profile read must not be .single()`);
+      assert.ok(src.includes('staffDecision'), `${name}: shared decision in use`);
+      assert.ok(src.includes('maybeSingle'), `${name}: missing row must be visible`);
+      assert.ok(src.includes("../lib/staffAccess.js"), `${name}: imports the shared module`);
+      assert.ok(src.includes("'JOURNALIST'") && src.includes("'VIDEOGRAPHER'"), `${name}: all four staff roles allowed`);
+    }
   });
 
   it('staffAccess is a pure function: no network, no clients', () => {
@@ -2630,7 +3462,8 @@ describe('phase 2 doors and SQL guards', () => {
   const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const DEL = read('api/admin/delete.js');
   const LOG = read('api/log-event.js');
-  const UP = read('api/upload-approve.js');
+  const UPLOAD_INTENT = read('api/media/upload-intent.js');
+  const UPLOAD_FINALIZE = read('api/media/finalize.js');
   const ADMINJS = read('admin/js/admin.js');
   const LOGIN = read('admin/login.html');
   const AUDIT = read('supabase/audit.sql');
@@ -2652,9 +3485,11 @@ describe('phase 2 doors and SQL guards', () => {
     assert.ok(LOG.includes('source: identity.source'), 'rows carry provenance');
   });
 
-  it('upload door: rows are stamped with verified identity', () => {
-    assert.ok(UP.includes('actor_id: user.id'));
-    assert.ok(UP.includes("source: 'verified'"));
+  it('upload doors: rows are stamped with verified identity', () => {
+    for (const [name, src] of [['upload-intent', UPLOAD_INTENT], ['finalize', UPLOAD_FINALIZE]]) {
+      assert.ok(src.includes('actor_id: user.id'), `${name}: rows carry actor_id`);
+      assert.ok(src.includes("source: 'verified'"), `${name}: rows are labelled verified`);
+    }
   });
 
   it('admin client: audit calls ride the live session token', () => {
@@ -2678,5 +3513,76 @@ describe('phase 2 doors and SQL guards', () => {
     assert.ok(!P2.includes('login_success'), 'RPC must never accept login_success (no caller to verify)');
     assert.ok(P2.includes('cron.schedule'), 'retention scheduled');
     assert.ok(P2.includes("interval '30 days'"), 'retention window is 30 days');
+  });
+});
+
+// ---- 25. Phase 3: signed media doors, SQL policies, body guard ----
+describe('phase 3 media SQL and static guards', () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const P3 = read('supabase/phase3_inline_media.sql');
+  const SCHEMA = read('supabase/schema.sql');
+  const RLS = read('supabase/rls.sql');
+  const STORAGE = read('supabase/storage.sql');
+  const HARDENING = read('supabase/hardening.sql');
+  const AUDIT = read('supabase/audit.sql');
+
+  it('phase3.sql defines the service-role-only upload intent ledger', () => {
+    assert.ok(P3.includes('create table if not exists public.media_upload_intents'));
+    assert.ok(P3.includes('user_id text not null references public.users(id)'));
+    assert.ok(P3.includes('storage_path text not null unique'));
+    assert.ok(P3.includes("check (status in ('pending', 'processing', 'finalized', 'rejected', 'expired'))"));
+    assert.ok(P3.includes('result jsonb'));
+    assert.ok(P3.includes('alter table public.media_upload_intents enable row level security;'));
+    assert.ok(P3.includes('revoke all on table public.media_upload_intents from public, anon, authenticated;'));
+    assert.ok(P3.includes('media_upload_intents_user_created_idx'));
+    assert.ok(P3.includes('media_upload_intents_status_expires_idx'));
+    assert.ok(!/create policy[^;]*media_upload_intents/.test(P3), 'intent ledger has zero browser policies');
+    assert.ok(P3.includes('drop policy if exists "staff_insert_media"') && P3.includes('drop policy if exists "staff_update_media"'));
+    assert.ok(P3.includes('create policy "staff_read_media" on public.media for select using (public.is_staff())'));
+    assert.ok(!/create policy\s+"staff_(insert|update)_media"/.test(P3), 'no browser media writes');
+  });
+
+  it('phase3.sql removes browser Storage writes and hides incoming/', () => {
+    assert.ok(P3.includes('drop policy if exists "staff_upload" on storage.objects'));
+    assert.ok(P3.includes('drop policy if exists "staff_update" on storage.objects'));
+    assert.ok(/create policy "public_read" on storage\.objects for select\s+using \(bucket_id = 'minimsaah-media' and name not like 'incoming\/%'\)/i.test(P3));
+    assert.ok(!/create policy\s+"staff_(upload|update)"/i.test(P3));
+    assert.ok(!/create policy\s+"staff_(upload|update)"/i.test(STORAGE));
+  });
+
+  it('guard_article_body enforces 100k chars and 30 figure lines, covers loose URLs', () => {
+    assert.ok(P3.includes('create or replace function public.guard_article_body()'));
+    assert.ok(P3.includes('body_max constant integer := 100000;'));
+    assert.ok(P3.includes('figure_limit constant integer := 30;'));
+    assert.ok(P3.includes("like '![%'"), 'counts markdown figure lines');
+    assert.ok(P3.includes('regexp_split_to_table(NEW.body'), 'line-by-line count');
+    assert.ok(P3.includes("raise exception 'body too long'"));
+    assert.ok(P3.includes("raise exception 'too many inline figures'"));
+    assert.ok(P3.includes('create trigger guard_article_body'));
+    assert.ok(P3.includes('before insert or update of body on public.articles'));
+  });
+
+  it('canonical schema, rls, storage and hardening match the phase3 state', () => {
+    assert.ok(SCHEMA.includes('media_upload_intents'), 'schema creates the intents table');
+    assert.ok(RLS.includes('alter table public.media_upload_intents enable row level security'));
+    assert.ok(RLS.includes('revoke all on table public.media_upload_intents from public, anon, authenticated'));
+    assert.ok(RLS.includes('create policy "staff_read_media" on public.media for select using (public.is_staff())'));
+    assert.ok(!/create policy\s+"staff_(insert|update)_media"/.test(RLS), 'canonical rls has no media write policy');
+    assert.ok(RLS.includes('create or replace function public.guard_article_body()'));
+    assert.ok(RLS.includes('body_max constant integer := 100000;'));
+    assert.ok(RLS.includes('figure_limit constant integer := 30;'));
+    assert.ok(RLS.includes('create trigger guard_article_body before insert or update of body on public.articles'));
+    assert.ok(STORAGE.includes("bucket_id = 'minimsaah-media' and name not like 'incoming/%'"));
+    assert.ok(STORAGE.includes('drop policy if exists "staff_upload"') && STORAGE.includes('drop policy if exists "staff_update"'));
+
+    assert.ok(HARDENING.includes("'media_upload_intents'"), 'intents table included in RLS arrays');
+    assert.ok(HARDENING.includes('MEDIA-WRITE-POLICY'), 'hardening rejects browser media writes');
+    assert.ok(HARDENING.includes('INTENTS-POLICY'), 'hardening rejects intent policies');
+    assert.ok(HARDENING.includes('INTENTS-GRANT'), 'hardening rejects browser intent grants');
+    assert.ok(HARDENING.includes('STORAGE-WRITE-POLICY'), 'hardening rejects storage write policies');
+    assert.ok(HARDENING.includes('STORAGE-INCOMING-PUBLIC'), 'hardening requires private incoming prefix');
+    assert.ok(HARDENING.includes('guard_article_body'), 'hardening requires body guard trigger');
+    assert.ok(!HARDENING.includes('MEDIA-INSERT-UNBOUND'), 'old bound-insert check removed');
+    assert.ok(AUDIT.includes("'upload_approved'") && AUDIT.includes("'upload_rejected'"), 'audit allow-list unchanged');
   });
 });

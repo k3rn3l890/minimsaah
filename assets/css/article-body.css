@@ -110,11 +110,166 @@
   display: none;
 }
 
+/* A malformed or unsafe token never reaches the reader: keep a neutral box
+   with no URL and no raw Markdown, so the story stays readable. */
+.article-body .article-figure.is-unavailable .article-figure-frame {
+  min-height: 11rem;
+}
+
+.article-body .article-figure.is-unavailable figcaption {
+  display: none;
+}
+
 /* Let images breathe past the text column on wide screens. Scoped to the
    public article so the narrower admin preview keeps its bounds. */
 @media (min-width: 1024px) {
   .article-body--editorial .article-figure {
     margin-left: -2.5rem;
     margin-right: -2.5rem;
+  }
+}
+
+/* ─── Adjacent-figure mosaic gallery ─────────────────────────────────── */
+/* Consecutive figure lines (blank lines allowed between them) render as a
+   grid with a shared lightbox wired by article-reader.js. Single figures
+   keep the exact normal figure layout above. */
+.article-body .article-gallery {
+  margin: 2.35rem 0;
+}
+
+.article-body .article-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  align-items: start;
+}
+
+.article-body .article-gallery .article-gallery-item {
+  margin: 0;
+  max-width: none;
+  min-width: 0;
+}
+
+.article-body .article-gallery .article-figure--portrait .article-figure-frame {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* Three-image runs read as one wide lead image over two supporting frames. */
+.article-body .article-gallery-grid[data-gallery-count="3"] .article-gallery-item:first-child:not(.article-figure--portrait) {
+  grid-column: 1 / -1;
+}
+
+/* Four images sit as a 2×2 mosaic; five or more use a denser three-column
+   mosaic with the first landscape frame leading. */
+.article-body .article-gallery-grid[data-gallery-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.article-body .article-gallery--many .article-gallery-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.article-body .article-gallery--many .article-gallery-item:first-child:not(.article-figure--portrait) {
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .article-body .article-gallery-grid,
+  .article-body .article-gallery-grid[data-gallery-count="4"],
+  .article-body .article-gallery--many .article-gallery-grid {
+    grid-template-columns: 1fr;
+  }
+  .article-body .article-gallery-grid[data-gallery-count="3"] .article-gallery-item:first-child,
+  .article-body .article-gallery--many .article-gallery-item:first-child {
+    grid-column: auto;
+  }
+}
+
+.article-body .article-gallery-link {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+  cursor: zoom-in;
+}
+
+.article-body .article-gallery-link .article-figure-frame {
+  border-radius: 4px;
+}
+
+.article-body .article-gallery-link img {
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.article-body .article-gallery-link:hover img,
+.article-body .article-gallery-link:focus-visible img {
+  transform: scale(1.035);
+}
+
+.article-body .article-gallery-link:focus-visible {
+  outline: 2px solid #e63946;
+  outline-offset: 3px;
+}
+
+.article-body .article-gallery-zoom {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  z-index: 2;
+  width: 1.85rem;
+  height: 1.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(5, 5, 5, 0.72);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1;
+  opacity: 0;
+  transform: translateY(0.25rem);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.article-body .article-gallery-link:hover .article-gallery-zoom,
+.article-body .article-gallery-link:focus-visible .article-gallery-zoom {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (hover: none) {
+  .article-body .article-gallery-zoom {
+    opacity: 0.9;
+    transform: none;
+  }
+}
+
+.article-body .article-gallery .article-figure figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.66rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 1024px) {
+  .article-body--editorial .article-gallery {
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+  }
+  .article-body--editorial .article-gallery .article-figure {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-body .article-gallery-link img,
+  .article-body .article-gallery-zoom {
+    transition: none;
   }
 }

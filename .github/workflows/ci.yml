@@ -31,8 +31,15 @@ jobs:
       - run: node --check scripts/audit-secrets.cjs
       - run: node --check api/log-event.js
       - run: node --check api/view.js
-      - run: node --check api/upload-approve.js
       - run: node --check api/admin/delete.js
+      - run: node --check api/lib/staffAccess.js
+      - run: node --check api/lib/mediaPolicy.js
+      - run: node --check api/lib/imageNormalize.js
+      - run: node --check api/media/upload-intent.js
+      - run: node --check api/media/finalize.js
+      - run: node --check assets/js/article-body.js
+      - run: node --check assets/js/article-reader.js
+      - run: node --check scripts/audit-media.mjs
       - run: node --check assets/js/lib.js
       - run: node --check assets/js/player.js
       - run: node --check assets/js/app.js

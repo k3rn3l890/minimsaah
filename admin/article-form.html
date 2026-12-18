@@ -18,244 +18,707 @@
 <nav class="sticky top-0 z-40 bg-[#050505]/90 backdrop-blur-md border-b border-white/5 px-4 md:px-6 py-3 flex items-center justify-between">
   <a href="/admin/index.html" class="font-['Space_Grotesk',sans-serif] text-lg tracking-[0.2em] uppercase">MINIMSAAH</a>
   <div class="flex gap-2">
+    <button type="button" data-preview-open class="xl:hidden text-[11px] font-mono tracking-widest uppercase border border-[#E63946]/40 text-[#E63946] px-3 py-1.5 hover:bg-[#E63946]/10">Preview</button>
     <a href="/admin/articles.html" class="text-xs font-mono tracking-widest border border-white/10 px-3 py-1.5 hover:text-white">← Articles</a>
     <button onclick="Admin.logout()" class="text-[11px] font-mono border border-white/10 px-3 py-1.5 uppercase">Logout</button>
   </div>
 </nav>
-<main class="max-w-[800px] mx-auto p-4 md:p-6">
-  <h1 id="heading" class="font-['Space_Grotesk',sans-serif] text-xl md:text-2xl font-medium tracking-tight mb-1">New Article</h1>
-  <p class="text-xs font-mono text-gray-500 mb-6">Write a news story. Cover image stays in <span class="text-gray-400">Supabase Storage · minimsaah-media</span> and persists.</p>
 
-  <form id="form" class="space-y-4 bg-[#0A0A0A] border border-white/5 rounded-sm p-4 md:p-6">
+<main class="max-w-[1600px] mx-auto p-4 md:p-6">
+  <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
     <div>
-      <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Title *</label>
-      <input id="title" required class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+      <h1 id="heading" class="font-['Space_Grotesk',sans-serif] text-xl md:text-2xl font-medium tracking-tight mb-1">New Article</h1>
+      <p class="text-xs font-mono text-gray-500">Write, preview and validate before anything reaches the live site.</p>
     </div>
-    <div class="grid md:grid-cols-2 gap-3">
-      <div>
-        <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Slug (auto from title)</label>
-        <input id="slug" placeholder="auto" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
-      </div>
-      <div>
-        <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Category</label>
-        <select id="category" class="w-full mt-1 bg-[#0A0A0A] border border-white/10 rounded-sm px-3 py-2.5 text-sm">
-          <option value="FEATURE">Feature</option><option value="MATCH_REPORT">Match Report</option><option value="ANALYSIS">Analysis</option><option value="INTERVIEW">Interview</option><option value="OPINION">Opinion</option><option value="BREAKING">Breaking</option>
-        </select>
-      </div>
+    <div class="flex items-center gap-2">
+      <span id="save-state" class="text-[10px] font-mono tracking-widest uppercase text-gray-600">Not saved</span>
+      <button type="button" data-preview-open class="xl:hidden text-[11px] font-mono tracking-widest uppercase bg-white/5 border border-white/10 px-4 py-2.5 rounded-sm hover:bg-white/10">Preview article</button>
     </div>
-    <div>
-      <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Excerpt (shows on home page)</label>
-      <textarea id="excerpt" rows="2" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none"></textarea>
-    </div>
-    <div>
-      <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Body * (one paragraph per line)</label>
-      <textarea id="body" required rows="10" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm leading-relaxed focus:border-[#E63946]/50 focus:outline-none"></textarea>
-      <p class="text-[11px] font-mono text-gray-600 mt-1">Each line becomes a paragraph. Images go on their own line between paragraphs.</p>
-    </div>
-    <div class="bg-[#050505] border border-white/10 rounded-sm p-3 md:p-4 space-y-3">
-      <div>
-        <span class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Inline images</span>
-        <p class="text-[11px] font-mono text-gray-600 mt-1 leading-relaxed">Upload a photo, describe it for screen readers, add an optional caption, then insert it at the cursor. The body stores one figure line on its own line — repeat for as many images as the story needs.</p>
-      </div>
-      <div class="grid sm:grid-cols-2 gap-3">
-        <div>
-          <label for="inline-alt" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Alt text *</label>
-          <input id="inline-alt" maxlength="300" placeholder="Kotoko fans fill the stadium" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+  </div>
+
+  <div class="grid xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-6 items-start">
+    <form id="form" class="bg-[#0A0A0A] border border-white/5 rounded-sm p-4 md:p-6 space-y-6">
+      <!-- Story -->
+      <section class="space-y-4">
+        <div class="flex items-center gap-3">
+          <span class="w-7 h-7 shrink-0 border border-[#E63946]/40 bg-[#E63946]/10 text-[#E63946] text-[10px] font-mono flex items-center justify-center rounded-sm">01</span>
+          <div>
+            <h2 class="font-['Space_Grotesk',sans-serif] text-base font-medium tracking-tight">Story</h2>
+            <p class="text-[10px] font-mono text-gray-600 uppercase tracking-widest">Headline and card copy</p>
+          </div>
         </div>
         <div>
-          <label for="inline-caption" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Caption (optional)</label>
-          <input id="inline-caption" maxlength="300" placeholder="Shown under the image" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+          <label for="title" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Title *</label>
+          <input id="title" required class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+        </div>
+        <div class="grid md:grid-cols-2 gap-3">
+          <div>
+            <label for="slug" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Slug (auto from title)</label>
+            <input id="slug" placeholder="auto" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+          </div>
+          <div>
+            <label for="category" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Category</label>
+            <select id="category" class="w-full mt-1 bg-[#0A0A0A] border border-white/10 rounded-sm px-3 py-2.5 text-sm">
+              <option value="FEATURE">Feature</option><option value="MATCH_REPORT">Match Report</option><option value="ANALYSIS">Analysis</option><option value="INTERVIEW">Interview</option><option value="OPINION">Opinion</option><option value="BREAKING">Breaking</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="excerpt" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Excerpt (shows on home page)</label>
+          <textarea id="excerpt" rows="2" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none"></textarea>
+        </div>
+      </section>
+
+      <!-- Body and images -->
+      <section class="space-y-4 border-t border-white/5 pt-6">
+        <div class="flex items-center gap-3">
+          <span class="w-7 h-7 shrink-0 border border-[#E63946]/40 bg-[#E63946]/10 text-[#E63946] text-[10px] font-mono flex items-center justify-center rounded-sm">02</span>
+          <div>
+            <h2 class="font-['Space_Grotesk',sans-serif] text-base font-medium tracking-tight">Body &amp; images</h2>
+            <p class="text-[10px] font-mono text-gray-600 uppercase tracking-widest">One paragraph per line</p>
+          </div>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <label for="body" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Body *</label>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="add-image" class="text-[10px] font-mono tracking-widest uppercase bg-[#E63946] hover:bg-[#c53030] text-white px-3 py-1.5 rounded-sm">+ Add image</button>
+              <button type="button" id="pick-image" class="text-[10px] font-mono tracking-widest uppercase bg-white/5 border border-white/10 px-3 py-1.5 rounded-sm hover:bg-white/10">Library</button>
+            </div>
+          </div>
+          <textarea id="body" required rows="10" class="w-full mt-1 min-h-[260px] bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm leading-relaxed focus:border-[#E63946]/50 focus:outline-none"></textarea>
+          <p class="text-[11px] font-mono text-gray-600 mt-1">Each line becomes a paragraph. Use <span class="text-gray-400">+ Add image</span> or paste a single image URL — never paste a raw URL into story text. Adjacent image lines (blank lines allowed) render as a mosaic gallery.</p>
+        </div>
+
+        <div class="bg-[#050505] border border-white/10 rounded-sm p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Figures in this article</span>
+              <p class="text-[10px] font-mono text-gray-700 mt-0.5">Alt text and pixel size are required before publishing.</p>
+            </div>
+            <span id="inline-figure-count" class="text-[10px] font-mono text-gray-600 shrink-0">0 / 30</span>
+          </div>
+          <div id="inline-figures" class="space-y-2"></div>
+        </div>
+
+        <div id="inline-editor" class="hidden bg-[#050505] border border-[#E63946]/30 rounded-sm p-3 md:p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span id="inline-editor-title" class="text-[10px] font-mono tracking-widest uppercase text-[#E63946]">Add inline image</span>
+              <p class="text-[10px] font-mono text-gray-600 mt-0.5">Stored as its own line between paragraphs. Adjacent figures form a gallery.</p>
+            </div>
+            <button type="button" id="inline-cancel" class="text-[10px] font-mono tracking-widest uppercase border border-white/10 px-3 py-1.5 rounded-sm hover:bg-white/10">Cancel</button>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inline-alt" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Alt text *</label>
+              <input id="inline-alt" maxlength="300" placeholder="Kotoko fans fill the stadium" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+            </div>
+            <div>
+              <label for="inline-caption" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Caption (optional)</label>
+              <input id="inline-caption" maxlength="300" placeholder="Shown under the image" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+            </div>
+          </div>
+          <div>
+            <label for="inline-url" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Image URL</label>
+            <div class="flex gap-2 mt-1">
+              <input id="inline-url" placeholder="https://..." class="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+              <button type="button" id="inline-pick" class="shrink-0 bg-white/5 border border-white/10 px-3 py-2.5 text-[10px] font-mono tracking-widest uppercase rounded-sm hover:bg-white/10">Pick</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label id="inline-upload-label" class="bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-mono tracking-widest uppercase cursor-pointer hover:bg-white/10 rounded-sm touch-manipulation">Upload image<input id="inline-file" type="file" accept="image/*" class="hidden"></label>
+            <button type="button" id="inline-insert" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-4 py-2.5 rounded-sm touch-manipulation">Insert into article</button>
+            <a href="/admin/media.html" target="_blank" rel="noopener" class="text-[11px] font-mono text-gray-500 underline decoration-white/20 hover:text-white">Open media library</a>
+            <span id="inline-status" role="status" aria-live="polite" class="text-[11px] font-mono text-gray-500"></span>
+          </div>
+          <p id="inline-dims" class="text-[10px] font-mono text-gray-600">Size is detected from the image and reserved in the article to prevent layout shift.</p>
+          <div id="inline-preview-wrap" class="hidden">
+            <img id="inline-preview" alt="" class="max-h-40 w-auto border border-white/10 rounded-sm">
+          </div>
+        </div>
+      </section>
+
+      <!-- Cover -->
+      <section class="space-y-3 border-t border-white/5 pt-6">
+        <div class="flex items-center gap-3">
+          <span class="w-7 h-7 shrink-0 border border-[#E63946]/40 bg-[#E63946]/10 text-[#E63946] text-[10px] font-mono flex items-center justify-center rounded-sm">03</span>
+          <div>
+            <h2 class="font-['Space_Grotesk',sans-serif] text-base font-medium tracking-tight">Cover</h2>
+            <p class="text-[10px] font-mono text-gray-600 uppercase tracking-widest">Home page card image</p>
+          </div>
+        </div>
+        <div>
+          <label for="coverImage" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Cover Image (upload persists in Storage)</label>
+          <div class="flex gap-2 mt-1">
+            <input id="coverImage" placeholder="https:// or /uploads/xxx.jpg" class="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
+            <label id="cover-upload-label" class="bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-mono tracking-widest uppercase cursor-pointer hover:bg-white/10">Upload<input id="file" type="file" accept="image/*" class="hidden"></label>
+          </div>
+          <div id="cover-preview" class="hidden mt-2"><img id="cover-img" src="" alt="" class="w-full max-h-52 object-cover rounded-sm border border-white/10"></div>
+          <p class="text-[11px] font-mono text-gray-600 mt-1">Leave empty to use the MINIMSAAH fallback card. Empty covers need confirmation before publishing.</p>
+        </div>
+      </section>
+
+      <!-- Publishing -->
+      <section class="space-y-4 border-t border-white/5 pt-6">
+        <div class="flex items-center gap-3">
+          <span class="w-7 h-7 shrink-0 border border-[#E63946]/40 bg-[#E63946]/10 text-[#E63946] text-[10px] font-mono flex items-center justify-center rounded-sm">04</span>
+          <div>
+            <h2 class="font-['Space_Grotesk',sans-serif] text-base font-medium tracking-tight">Publishing</h2>
+            <p class="text-[10px] font-mono text-gray-600 uppercase tracking-widest">Status wins over the checklist only when it is safe</p>
+          </div>
+        </div>
+        <div class="grid md:grid-cols-3 gap-3">
+          <div>
+            <label for="tags" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Tags (comma separated)</label>
+            <input id="tags" placeholder="ghana, academy, football" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm">
+          </div>
+          <div>
+            <label for="status" class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Status</label>
+            <select id="status" class="w-full mt-1 bg-[#0A0A0A] border border-white/10 rounded-sm px-3 py-2.5 text-sm"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="REVIEW">Review</option><option value="ARCHIVED">Archived</option></select>
+          </div>
+          <div class="flex items-center gap-2 md:mt-5">
+            <input id="featured" type="checkbox" class="w-4 h-4 accent-[#E63946]">
+            <label for="featured" class="text-xs font-mono tracking-widest uppercase">Featured on home</label>
+          </div>
+        </div>
+      </section>
+
+      <div class="sticky bottom-0 z-30 -mx-4 md:-mx-6 px-4 md:px-6 py-3 bg-[#0A0A0A]/95 backdrop-blur border-t border-white/10 space-y-2">
+        <p id="err" class="hidden text-xs text-[#E63946] bg-[#E63946]/10 border border-[#E63946]/20 rounded-sm px-3 py-2"></p>
+        <p id="ok" class="hidden text-xs text-green-400 bg-green-900/20 border border-green-800 rounded-sm px-3 py-2"></p>
+        <div class="flex gap-2">
+          <button type="submit" id="btn" class="flex-1 bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase py-3 rounded-sm">Save Article</button>
+          <a href="/admin/articles.html" class="px-5 py-3 border border-white/10 text-xs font-mono tracking-widest uppercase rounded-sm hover:bg-white/5 text-center">Cancel</a>
         </div>
       </div>
-      <div>
-        <label for="inline-url" class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Image URL</label>
-        <input id="inline-url" placeholder="https://..." class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <label class="bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-mono tracking-widest uppercase cursor-pointer hover:bg-white/10 rounded-sm touch-manipulation">Upload image<input id="inline-file" type="file" accept="image/*" class="hidden"></label>
-        <button type="button" id="inline-insert" class="bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase px-4 py-2.5 rounded-sm touch-manipulation">Insert into article</button>
-        <button type="button" id="inline-cancel" class="hidden bg-white/5 border border-white/10 text-white text-xs font-mono tracking-widest uppercase px-4 py-2.5 rounded-sm touch-manipulation">Cancel edit</button>
-        <a href="/admin/media.html" target="_blank" rel="noopener" class="text-[11px] font-mono text-gray-500 underline decoration-white/20 hover:text-white">Browse media library</a>
-        <span id="inline-status" role="status" aria-live="polite" class="text-[11px] font-mono text-gray-500"></span>
-      </div>
-      <p id="inline-dims" class="text-[10px] font-mono text-gray-600">Size is detected from the image and reserved in the article to prevent layout shift.</p>
-      <div id="inline-preview-wrap" class="hidden">
-        <img id="inline-preview" alt="" class="max-h-40 w-auto border border-white/10 rounded-sm">
-      </div>
-      <div class="border-t border-white/10 pt-3 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-mono tracking-widest uppercase text-gray-500">Figures in this article</span>
-          <span id="inline-figure-count" class="text-[10px] font-mono text-gray-600">0 / 30</span>
+    </form>
+
+    <!-- Live preview + checklist. On mobile this becomes a full-screen view. -->
+    <aside id="preview-panel" class="hidden xl:block fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#050505] p-4 md:p-6 xl:static xl:z-auto xl:overflow-visible xl:bg-transparent xl:p-0" aria-label="Article preview">
+      <div class="max-w-[720px] mx-auto xl:sticky xl:top-20 space-y-4 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:pr-1">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[10px] font-mono tracking-widest uppercase text-[#E63946]">Live preview</p>
+            <p class="text-[11px] font-mono text-gray-600">Updates as you type · unsaved changes</p>
+          </div>
+          <button type="button" id="preview-close" class="xl:hidden text-[10px] font-mono tracking-widest uppercase border border-white/10 px-3 py-2 rounded-sm hover:bg-white/10">Close</button>
         </div>
-        <div id="inline-figures" class="space-y-2"></div>
+
+        <div class="rounded-sm border border-white/10 bg-[#0A0A0A] overflow-hidden">
+          <div id="preview-cover-wrap" class="relative bg-[#111] border-b border-white/5">
+            <img id="preview-cover" src="" alt="" class="w-full h-auto object-cover max-h-[320px]">
+            <span id="preview-cover-badge" class="hidden absolute left-3 top-3 text-[9px] font-mono tracking-widest uppercase bg-black/70 border border-white/10 px-2 py-1 rounded-sm text-gray-400">Fallback cover</span>
+          </div>
+          <div class="p-4 md:p-6">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span id="preview-cat" class="text-[9px] font-mono tracking-widest border border-[#E63946]/30 px-2 py-1 bg-[#E63946]/10 text-[#E63946] uppercase"></span>
+              <span id="preview-date" class="text-[10px] font-mono text-gray-500"></span>
+            </div>
+            <h2 id="preview-title" class="font-['Space_Grotesk',sans-serif] text-2xl md:text-3xl font-medium tracking-tight leading-[1.08] mb-3 break-words"></h2>
+            <p id="preview-excerpt" class="text-gray-400 text-sm leading-relaxed mb-4"></p>
+            <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono text-gray-500 mb-5 border-y border-white/5 py-2.5">
+              <span>MINIMSAAH Desk</span><span class="w-1 h-1 rounded-full bg-[#E63946]"></span><span id="preview-reading">1 min read</span>
+            </div>
+            <div id="body-preview" class="article-body text-gray-200 leading-relaxed text-[14px] md:text-[15px]"></div>
+            <div id="preview-tags" class="flex flex-wrap gap-2 mt-6"></div>
+          </div>
+        </div>
+
+        <div id="checklist" class="rounded-sm border border-white/10 bg-[#0A0A0A] p-4">
+          <div class="flex items-start gap-3">
+            <span id="check-mark" class="w-8 h-8 shrink-0 rounded-full border border-green-500/30 bg-green-500/10 text-green-400 flex items-center justify-center text-sm font-mono">✓</span>
+            <div class="min-w-0">
+              <p id="check-title" class="text-sm font-medium text-white">Ready to publish</p>
+              <p id="check-sub" class="text-[11px] font-mono text-gray-500 mt-0.5">Images, alt text and sizes look good.</p>
+            </div>
+          </div>
+          <ul id="check-items" class="mt-3 space-y-2"></ul>
+        </div>
       </div>
-      <details id="body-preview-details" class="border-t border-white/10 pt-3">
-        <summary class="cursor-pointer text-[11px] font-mono tracking-widest uppercase text-gray-400 hover:text-white">Preview article body</summary>
-        <div id="body-preview" class="article-body mt-3 bg-[#050505] border border-white/10 rounded-sm p-4 text-sm leading-relaxed text-gray-200"></div>
-      </details>
-    </div>
-    <div>
-      <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Cover Image (upload persists in Storage)</label>
-      <div class="flex gap-2 mt-1">
-        <input id="coverImage" placeholder="https:// or /uploads/xxx.jpg" class="flex-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm focus:border-[#E63946]/50 focus:outline-none">
-        <label class="bg-white/5 border border-white/10 px-4 py-2.5 text-xs font-mono tracking-widest uppercase cursor-pointer hover:bg-white/10">Upload<input id="file" type="file" accept="image/*" class="hidden"></label>
-      </div>
-      <div id="cover-preview" class="hidden mt-2"><img id="cover-img" src="" class="w-full max-h-52 object-cover rounded-sm border border-white/10"></div>
-      <p class="text-[11px] font-mono text-gray-600 mt-1">File will be saved to <span class="text-gray-500">Storage bucket minimsaah-media</span></p>
-    </div>
-    <div class="grid md:grid-cols-3 gap-3">
-      <div>
-        <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Tags (comma separated)</label>
-        <input id="tags" placeholder="ghana, academy, football" class="w-full mt-1 bg-white/5 border border-white/10 rounded-sm px-3 py-2.5 text-sm">
-      </div>
-      <div>
-        <label class="text-[11px] font-mono tracking-widest uppercase text-gray-400">Status</label>
-        <select id="status" class="w-full mt-1 bg-[#0A0A0A] border border-white/10 rounded-sm px-3 py-2.5 text-sm"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="REVIEW">Review</option><option value="ARCHIVED">Archived</option></select>
-      </div>
-      <div class="flex items-center gap-2 mt-5">
-        <input id="featured" type="checkbox" class="w-4 h-4 accent-[#E63946]">
-        <label for="featured" class="text-xs font-mono tracking-widest uppercase">Featured on home</label>
-      </div>
-    </div>
-    <div class="flex gap-2 pt-2">
-      <button type="submit" id="btn" class="flex-1 bg-[#E63946] hover:bg-[#c53030] text-white text-xs font-mono tracking-widest uppercase py-3 rounded-sm">Save Article</button>
-      <a href="/admin/articles.html" class="px-6 py-3 border border-white/10 text-xs font-mono tracking-widest uppercase rounded-sm hover:bg-white/5">Cancel</a>
-    </div>
-    <p id="err" class="hidden text-xs text-[#E63946] bg-[#E63946]/10 border border-[#E63946]/20 rounded-sm px-3 py-2"></p>
-    <p id="ok" class="hidden text-xs text-green-400 bg-green-900/20 border border-green-800 rounded-sm px-3 py-2"></p>
-  </form>
+    </aside>
+  </div>
 </main>
+
+<!-- In-form media picker: no copying URLs into the article body. -->
+<div id="media-modal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm p-3 md:p-6" role="dialog" aria-modal="true" aria-labelledby="media-title">
+  <div class="mx-auto max-w-5xl max-h-full bg-[#0A0A0A] border border-white/10 rounded-sm shadow-2xl flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10">
+      <div>
+        <p id="media-title" class="font-['Space_Grotesk',sans-serif] text-base font-medium tracking-tight">Pick from media library</p>
+        <p class="text-[10px] font-mono text-gray-600 uppercase tracking-widest">Selecting an image fills the figure editor</p>
+      </div>
+      <button type="button" id="media-close" class="text-[10px] font-mono tracking-widest uppercase border border-white/10 px-3 py-2 rounded-sm hover:bg-white/10">Close</button>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-white/5">
+      <input id="media-search" type="search" placeholder="Search media by name, alt or caption" aria-label="Search media library" class="flex-1 min-w-[180px] bg-white/5 border border-white/10 rounded-sm px-3 py-2 text-sm focus:border-[#E63946]/50 focus:outline-none">
+      <button type="button" id="media-upload-btn" class="bg-white/5 border border-white/10 px-3 py-2 text-[10px] font-mono tracking-widest uppercase cursor-pointer hover:bg-white/10 rounded-sm touch-manipulation">Upload image</button>
+      <input id="media-upload" type="file" accept="image/*" class="hidden" tabindex="-1" aria-hidden="true">
+    </div>
+    <div id="media-status" role="status" aria-live="polite" class="px-4 py-2 text-[11px] font-mono text-gray-500 border-b border-white/5">Loading media…</div>
+    <div id="media-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 p-3 overflow-y-auto min-h-[120px]"></div>
+    <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-white/10">
+      <span id="media-page-info" class="text-[10px] font-mono tracking-widest uppercase text-gray-600">Page 1</span>
+      <div class="flex items-center gap-2">
+        <button type="button" id="media-prev" class="text-[10px] font-mono tracking-widest uppercase border border-white/10 px-3 py-1.5 rounded-sm hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed">Previous</button>
+        <button type="button" id="media-next" class="text-[10px] font-mono tracking-widest uppercase border border-white/10 px-3 py-1.5 rounded-sm hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>window.__API_BASE__ = window.__API_BASE__ || '';</script><script>window.__SUPABASE_URL = window.__SUPABASE_URL || ''; window.__SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY || '';</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2" integrity="sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF" crossorigin="anonymous"></script><script src="/assets/js/supabase-client.js"></script><script src="/assets/js/media.js"></script><script src="/admin/js/admin.js"></script><script src="/assets/js/article-body.js"></script>
 <script>
 (function(){
   if(typeof window.Admin==='undefined'||!Admin.requireAuth){location.href='/admin/login.html';}else{Admin.requireAuth().then(function(){document.documentElement.classList.remove('mm-guard');}).catch(function(){});}
   var id=new URLSearchParams(location.search).get('id');
   var isEdit=!!id;
+  var AB=window.MinimsaahArticleBody||null;
+  var M=window.MinimsaahMedia||null;
   if(isEdit) document.getElementById('heading').textContent='Edit Article';
+
+  var form=document.getElementById('form');
   var titleEl=document.getElementById('title');
   var slugEl=document.getElementById('slug');
-  var autoSlug=true;
-  titleEl.addEventListener('input', function(){
-    if(autoSlug) slugEl.value=Admin.slugify(titleEl.value);
-  });
-  slugEl.addEventListener('input', function(){ autoSlug=false; });
-
-  // cover preview + upload to /media
+  var categoryEl=document.getElementById('category');
+  var excerptEl=document.getElementById('excerpt');
+  var bodyEl=document.getElementById('body');
+  var tagsEl=document.getElementById('tags');
+  var statusEl=document.getElementById('status');
+  var featuredEl=document.getElementById('featured');
   var coverInput=document.getElementById('coverImage');
   var coverPreview=document.getElementById('cover-preview');
   var coverImg=document.getElementById('cover-img');
-  coverInput.addEventListener('input', function(){
-    if(coverInput.value.trim()){ coverImg.src=coverInput.value.trim(); coverPreview.classList.remove('hidden'); } else coverPreview.classList.add('hidden');
-  });
-  document.getElementById('file').addEventListener('change', async function(e){
-    var f=e.target.files[0];
-    if(!f) return;
-    try{
-      Admin.toast('Uploading…');
-      var data;
-      if(Admin.useSupabase()){ data=await Admin.supaUpload(f, null, { imagesOnly: true }); }
-      else { var fd=new FormData(); fd.append('file', f); data=await Admin.request('/media/upload', { method:'POST', body: fd }); }
-      coverInput.value=data.url;
-      coverImg.src=data.url;
-      coverPreview.classList.remove('hidden');
-      Admin.toast('Uploaded to '+data.url);
-    }catch(ex){ Admin.toast(ex.message,'error'); }
-  });
+  var btn=document.getElementById('btn');
+  var err=document.getElementById('err');
+  var okEl=document.getElementById('ok');
+  var saveState=document.getElementById('save-state');
+  var autoSlug=true;
+  var isSaving=false;
 
-  // Inline images: optimize/upload, capture dimensions, insert or update one
-  // figure line, and keep an ordered list of figures in the article.
-  var bodyEl=document.getElementById('body');
+  var previewPanel=document.getElementById('preview-panel');
+  var previewClose=document.getElementById('preview-close');
+  var previewCover=document.getElementById('preview-cover');
+  var previewCoverBadge=document.getElementById('preview-cover-badge');
+  var previewCat=document.getElementById('preview-cat');
+  var previewDate=document.getElementById('preview-date');
+  var previewTitle=document.getElementById('preview-title');
+  var previewExcerpt=document.getElementById('preview-excerpt');
+  var previewReading=document.getElementById('preview-reading');
+  var bodyPreview=document.getElementById('body-preview');
+  var previewTags=document.getElementById('preview-tags');
+
+  var checkMark=document.getElementById('check-mark');
+  var checkTitle=document.getElementById('check-title');
+  var checkSub=document.getElementById('check-sub');
+  var checkItems=document.getElementById('check-items');
+
+  var inlineEditor=document.getElementById('inline-editor');
+  var inlineEditorTitle=document.getElementById('inline-editor-title');
   var inlineAlt=document.getElementById('inline-alt');
   var inlineCaption=document.getElementById('inline-caption');
   var inlineUrl=document.getElementById('inline-url');
   var inlineFile=document.getElementById('inline-file');
   var inlineInsert=document.getElementById('inline-insert');
   var inlineCancel=document.getElementById('inline-cancel');
+  var inlinePick=document.getElementById('inline-pick');
   var inlineStatus=document.getElementById('inline-status');
   var inlineDimsEl=document.getElementById('inline-dims');
   var inlinePreviewWrap=document.getElementById('inline-preview-wrap');
   var inlinePreview=document.getElementById('inline-preview');
   var inlineFigures=document.getElementById('inline-figures');
   var inlineFigureCount=document.getElementById('inline-figure-count');
-  var bodyPreviewDetails=document.getElementById('body-preview-details');
-  var bodyPreview=document.getElementById('body-preview');
-  var previewTimer=null;
-  var figuresTimer=null;
-  var urlPreviewTimer=null;
+
+  var mediaModal=document.getElementById('media-modal');
+  var mediaGrid=document.getElementById('media-grid');
+  var mediaStatus=document.getElementById('media-status');
+  var mediaClose=document.getElementById('media-close');
+  var mediaSearch=document.getElementById('media-search');
+  var mediaUpload=document.getElementById('media-upload');
+  var mediaUploadBtn=document.getElementById('media-upload-btn');
+  var mediaPrev=document.getElementById('media-prev');
+  var mediaNext=document.getElementById('media-next');
+  var mediaPageInfo=document.getElementById('media-page-info');
+  var coverUploadLabel=document.getElementById('cover-upload-label');
+
+  var FIGURE_LIMIT=(AB&&AB.FIGURE_LIMIT)||30;
   var inlineDims={ width:null, height:null };
   var inlineEditing=-1;
-  var FIGURE_LIMIT=(window.MinimsaahArticleBody&&window.MinimsaahArticleBody.FIGURE_LIMIT)||30;
+  var pendingReplaceLine=null;
+  var pendingInsertAt=null;
+  var figuresTimer=null;
+  var previewTimer=null;
+  var checksTimer=null;
+  var urlPreviewTimer=null;
+  var renderTimer=null;
+  var healthTimer=null;
+  var imageHealth={};
+  var mediaLoaded=false;
+  var mediaItems=[];
+  var mediaPage=1;
+  var mediaTotalPages=1;
+  var mediaTotal=0;
+  var mediaQuery='';
+  var mediaSearchTimer=null;
+  var mediaReqSeq=0;
+  var mediaLastFocus=null;
+  var mediaUploading=false;
+  var inlineUploading=false;
+  var inlineInserting=false;
+  var coverUploading=false;
+  var dirty=false;
 
-  function pad2(n){ return n<10 ? '0'+n : String(n); }
-  function inlineCleanUrl(url){
-    try{
-      if(window.MinimsaahArticleBody) return window.MinimsaahArticleBody.cleanUrl(url);
-    }catch(e){}
-    var v=String(url||'').trim();
-    if(/^https:\/\//i.test(v)) return v;
-    if(v.charAt(0)==='/'&&v.charAt(1)!=='/') return v;
+  function pad2(n){ return n<10?'0'+n:String(n); }
+  function saveLabel(){ return statusEl.value==='PUBLISHED' ? (isEdit?'Update & publish':'Publish article') : 'Save article'; }
+  function setSaveLabel(){ if(!isSaving) btn.textContent=saveLabel(); }
+  function markDirty(){ dirty=true; saveState.textContent='Unsaved changes'; }
+  function toast(message,type){ try{ Admin.toast(message,type); }catch(e){} }
+  function cleanText(v){ return String(v==null?'':v).replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim(); }
+  function eolFor(source){ return /\r\n/.test(String(source||''))?'\r\n':'\n'; }
+  function lineText(source,index){
+    var lines=String(source||'').split(/\r?\n/);
+    return index>=0&&index<lines.length?lines[index]:'';
+  }
+  function replaceLine(source,index,next){
+    var lines=String(source||'').split(/\r?\n/);
+    if(index<0||index>=lines.length) return String(source||'');
+    lines[index]=next;
+    return lines.join(eolFor(source));
+  }
+  function removeLineAt(source,index){
+    var lines=String(source||'').split(/\r?\n/);
+    if(index<0||index>=lines.length) return String(source||'');
+    lines.splice(index,1);
+    if(index>0&&index<lines.length&&!lines[index-1].trim()&&!lines[index].trim()) lines.splice(index,1);
+    return lines.join(eolFor(source));
+  }
+  function stripImageUrls(text){
+    var re=/(?:https?:\/\/|\/)[^\s()]+/g;
+    return String(text||'').replace(re,function(m){
+      var core=m.replace(/[.,;:!?]+$/,'');
+      if(AB&&AB.looksLikeImageUrl(core)) return '';
+      return m;
+    }).replace(/[ \t]{2,}/g,' ').replace(/\s+([.,;:!?])/g,'$1').trim();
+  }
+  function extractImageUrl(text){
+    var re=/(?:https?:\/\/|\/)[^\s()"'<>]+/g, m;
+    while((m=re.exec(String(text||'')))){
+      var candidate=m[0].replace(/[.,;:!?]+$/,'');
+      if(AB&&AB.looksLikeImageUrl(candidate)) return candidate;
+    }
     return '';
   }
-  function setInlineDims(width, height, message){
-    var w=parseInt(width,10), h=parseInt(height,10);
-    if(w>0&&h>0&&w<=20000&&h<=20000){
-      inlineDims={ width:w, height:h };
-      inlineDimsEl.textContent=w+' × '+h+' px — the article reserves this ratio.';
-    } else {
-      inlineDims={ width:null, height:null };
-      inlineDimsEl.textContent=message||'Size unknown. Publishing needs a real width and height.';
-    }
+  function focusBodyLine(index){
+    var lines=String(bodyEl.value||'').split(/\r?\n/);
+    var start=0;
+    for(var i=0;i<index&&i<lines.length;i++) start+=lines[i].length+1;
+    bodyEl.focus();
+    try{ bodyEl.setSelectionRange(start,start+(lines[index]||'').length); }catch(e){}
+    bodyEl.scrollIntoView({block:'center'});
   }
-  function setInlinePreview(url){
-    var clean=inlineCleanUrl(url);
-    if(clean){
-      inlinePreview.src=clean;
-      inlinePreviewWrap.classList.remove('hidden');
-    } else {
-      inlinePreview.removeAttribute('src');
-      inlinePreviewWrap.classList.add('hidden');
-    }
+  function figureLabel(index){ return 'Fig. '+pad2(index+1); }
+  function isPreviewOpen(){ return !previewPanel.classList.contains('hidden')||window.matchMedia('(min-width:1280px)').matches; }
+  function syncBodyScroll(){
+    var mobilePreview=!previewPanel.classList.contains('hidden')&&!window.matchMedia('(min-width:1280px)').matches;
+    var modalOpen=!mediaModal.classList.contains('hidden');
+    document.body.style.overflow=(mobilePreview||modalOpen)?'hidden':'';
   }
-  function resolveRemoteDims(url){
-    return new Promise(function(resolve){
-      var img=new Image();
-      var done=false;
-      var timer=setTimeout(function(){ if(done)return; done=true; img.src=''; resolve(null); },4000);
-      img.onload=function(){ if(done)return; done=true; clearTimeout(timer); resolve({ width:img.naturalWidth, height:img.naturalHeight }); };
-      img.onerror=function(){ if(done)return; done=true; clearTimeout(timer); resolve(null); };
-      img.src=url;
+
+  /* ---------- live preview ---------- */
+  function renderPreview(){
+    var title=titleEl.value.trim()||'Untitled article';
+    previewTitle.textContent=title;
+    previewExcerpt.textContent=excerptEl.value.trim();
+    previewCat.textContent=categoryEl.value.replace(/_/g,' ');
+    previewDate.textContent=new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+    var words=cleanText(bodyEl.value.replace(/!\[[^\]]*\]\([^)]*\)/g,' ')).split(/\s+/).filter(Boolean).length;
+    previewReading.textContent=Math.max(1,Math.ceil(words/220))+' min read';
+
+    var cover='';
+    try{
+      if(M) cover=M.coverFor({coverImage:coverInput.value},'article');
+    }catch(e){}
+    if(!cover) cover='/assets/img/fallback-article.svg';
+    if(previewCover.getAttribute('src')!==cover) previewCover.src=cover;
+    previewCover.alt=title;
+    var real=false;
+    try{ real=!!(coverInput.value&&M&&M.realCover({coverImage:coverInput.value},'article')); }catch(e){}
+    previewCoverBadge.classList.toggle('hidden',real);
+
+    var html='<p class="text-gray-500">No content.</p>';
+    if(AB){ try{ html=AB.render(bodyEl.value||''); }catch(e){} }
+    bodyPreview.innerHTML=html;
+    try{ if(AB) AB.hydrate(bodyPreview); }catch(e){}
+
+    previewTags.textContent='';
+    tagsEl.value.split(',').map(function(s){return s.trim();}).filter(Boolean).slice(0,10).forEach(function(tag){
+      var span=document.createElement('span');
+      span.className='text-[9px] font-mono tracking-widest uppercase border border-white/10 px-2 py-1 text-gray-400';
+      span.textContent=tag;
+      previewTags.appendChild(span);
     });
   }
-  function renderBodyPreview(){
-    if(!bodyPreview) return;
-    var html='';
-    try{
-      if(window.MinimsaahArticleBody) html=window.MinimsaahArticleBody.render(bodyEl.value||'');
-    }catch(e){}
-    bodyPreview.innerHTML=html || '<p class="text-gray-500">No content.</p>';
-    try{ if(window.MinimsaahArticleBody) window.MinimsaahArticleBody.hydrate(bodyPreview); }catch(e){}
+  function schedulePreview(){ clearTimeout(previewTimer); previewTimer=setTimeout(renderPreview,120); }
+  function openPreview(){
+    previewPanel.classList.remove('hidden');
+    syncBodyScroll();
+    previewPanel.scrollTop=0;
+    renderPreview();
   }
-  function scheduleBodyPreview(){
-    if(!bodyPreviewDetails||!bodyPreviewDetails.open) return;
-    clearTimeout(previewTimer);
-    previewTimer=setTimeout(renderBodyPreview,150);
+  function closePreview(){
+    if(window.matchMedia('(min-width:1280px)').matches) return;
+    previewPanel.classList.add('hidden');
+    syncBodyScroll();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preview-open]'),function(b){ b.addEventListener('click',openPreview); });
+  previewClose.addEventListener('click',closePreview);
+  window.addEventListener('resize',function(){ if(window.matchMedia('(min-width:1280px)').matches){ document.body.style.overflow=''; } else { syncBodyScroll(); } });
+
+  /* ---------- image health ---------- */
+  function probeImage(src){
+    return new Promise(function(resolve){
+      var img=new Image(), done=false;
+      var timer=setTimeout(function(){ if(done)return; done=true; img.src=''; resolve(false); },6000);
+      img.onload=function(){ if(done)return; done=true; clearTimeout(timer); resolve(img.naturalWidth>0); };
+      img.onerror=function(){ if(done)return; done=true; clearTimeout(timer); resolve(false); };
+      img.src=src;
+    });
+  }
+  function requestFigureHealth(figs){
+    var started=false;
+    figs.forEach(function(fig){
+      if(!fig.src||imageHealth[fig.src]) return;
+      var entry={ state:'checking' };
+      entry.promise=probeImage(fig.src).then(function(ok){
+        entry.state=ok?'ok':'error';
+        refreshFigures();
+        renderChecklist();
+      });
+      imageHealth[fig.src]=entry;
+      started=true;
+    });
+    return started;
+  }
+  function ensureFigureHealth(figs){
+    var jobs=[];
+    figs.forEach(function(fig){
+      if(!fig.src) return;
+      var entry=imageHealth[fig.src];
+      if(!entry){
+        entry={ state:'checking' };
+        entry.promise=probeImage(fig.src).then(function(ok){ entry.state=ok?'ok':'error'; });
+        imageHealth[fig.src]=entry;
+      }
+      if(entry.state==='checking') jobs.push(entry.promise);
+    });
+    return Promise.all(jobs);
+  }
+  function healthOf(fig){
+    if(!fig||!fig.src) return '';
+    var entry=imageHealth[fig.src];
+    return entry?entry.state:'';
+  }
+
+  /* ---------- checklist ---------- */
+  function currentAnalysis(){
+    if(!AB) return { figures:[], problems:[] };
+    try{ return AB.analyze(bodyEl.value||''); }catch(e){ return { figures:[], problems:[] }; }
+  }
+  function problemInfo(problem,figures){
+    var line=problem.lineIndex+1;
+    var sample=problem.line?String(problem.line).slice(0,72):'';
+    if(problem.kind==='loose-image-url'){
+      var figIndex=problem.figureIndex;
+      return {
+        message:'Line '+line+' stores an image URL as plain text.',
+        detail:sample,
+        action:{ label:'Fix figure', run:function(){
+          var fig=figures[figIndex];
+          if(fig) startFigureEdit(fig,figIndex);
+          else focusBodyLine(problem.lineIndex);
+        } },
+      };
+    }
+    if(problem.kind==='malformed-figure'){
+      return {
+        message:'Line '+line+' looks like a broken image line.',
+        detail:sample,
+        action:{ label:'Fix line', run:function(){
+          openInlineEditor({ replaceLine:problem.lineIndex, url:extractImageUrl(problem.line) });
+        } },
+      };
+    }
+    if(problem.kind==='markdown-image-link'){
+      return {
+        message:'Line '+line+' is a Markdown link, not an image figure.',
+        detail:sample,
+        action:{ label:'Convert', run:function(){
+          var match=String(problem.line||'').match(/\]\(\s*([^)\s]+)/);
+          openInlineEditor({ replaceLine:problem.lineIndex, url:match?match[1]:extractImageUrl(problem.line) });
+        } },
+      };
+    }
+    if(problem.kind==='image-url-in-text'){
+      return {
+        message:'Line '+line+' has an image URL inside a paragraph.',
+        detail:sample,
+        action:{ label:'Remove URL', run:function(){
+          var next=stripImageUrls(lineText(bodyEl.value,problem.lineIndex));
+          bodyEl.value=next?replaceLine(bodyEl.value,problem.lineIndex,next):removeLineAt(bodyEl.value,problem.lineIndex);
+          bodyChanged();
+          toast('Image URL removed. Use + Add image to place it as a figure.');
+        } },
+      };
+    }
+    if(problem.kind==='unsafe-image-url'){
+      var idx=problem.figureIndex;
+      return {
+        message:'Figure '+(idx+1)+' uses an image URL that is not allowed.',
+        detail:sample,
+        action:{ label:'Fix figure', run:function(){
+          var fig=figures[idx];
+          if(fig) startFigureEdit(fig,idx);
+        } },
+      };
+    }
+    return { message:'Line '+line+' has an image problem.', detail:sample, action:null };
+  }
+  function collectIssues(){
+    var errors=[], warnings=[];
+    var analysis=currentAnalysis();
+    var figures=analysis.figures;
+    if(!titleEl.value.trim()) errors.push({ field:'title', message:'Add a headline.', severity:'error' });
+    if(!bodyEl.value.trim()) errors.push({ field:'body', message:'Add article text.', severity:'error' });
+    analysis.problems.forEach(function(problem){
+      var info=problemInfo(problem,figures);
+      errors.push({ field:'body', message:info.message, detail:info.detail, action:info.action, severity:'error' });
+    });
+    figures.forEach(function(fig,index){
+      if(fig.loose||!fig.src) return;
+      if(!String(fig.alt||'').trim()){
+        errors.push({ field:'body', severity:'error', message:figureLabel(index)+' needs alt text for screen readers.',
+          action:{ label:'Edit figure', run:function(){ startFigureEdit(fig,index); } } });
+        return;
+      }
+      if(!(fig.width&&fig.height)){
+        errors.push({ field:'body', severity:'error', message:figureLabel(index)+' is missing its pixel size.',
+          action:{ label:'Edit figure', run:function(){ startFigureEdit(fig,index); } } });
+        return;
+      }
+      var health=healthOf(fig);
+      if(health==='error'){
+        errors.push({ field:'body', severity:'error', message:figureLabel(index)+' image could not be loaded.',
+          detail:'The URL may be dead or blocked. Replace it with a working upload.',
+          action:{ label:'Pick image', run:function(){ startFigureEdit(fig,index); openMediaPicker(); } } });
+      }
+    });
+    var coverIssue='';
+    if(coverInput.value.trim()){
+      try{ if(M) coverIssue=M.coverIssue({coverImage:coverInput.value}); }catch(e){}
+      if(coverIssue) errors.push({ field:'coverImage', severity:'error', message:'That cover image cannot be used.', detail:'Upload a real photo, or leave it empty for the MINIMSAAH fallback.' });
+    }
+    if(!excerptEl.value.trim()) warnings.push({ field:'excerpt', severity:'warning', message:'Add an excerpt so home page cards have context.' });
+    if(statusEl.value==='PUBLISHED'&&!coverInput.value.trim()){
+      warnings.push({ field:'coverImage', severity:'warning', message:'No cover photo — publishing will use the MINIMSAAH fallback.' });
+    }
+    return { errors:errors, warnings:warnings, analysis:analysis };
+  }
+  function actionButton(label,run){
+    var b=document.createElement('button');
+    b.type='button';
+    b.className='shrink-0 text-[10px] font-mono tracking-widest uppercase border border-[#E63946]/40 text-[#E63946] px-2.5 py-1.5 rounded-sm hover:bg-[#E63946]/10';
+    b.textContent=label;
+    b.addEventListener('click',run);
+    return b;
+  }
+  function renderChecklist(){
+    var issues=collectIssues();
+    var errors=issues.errors, warnings=issues.warnings;
+    var all=errors.concat(warnings);
+    var publishing=statusEl.value==='PUBLISHED';
+    var blocking=errors.length;
+    checkItems.textContent='';
+
+    if(blocking){
+      checkMark.textContent='!';
+      checkMark.className='w-8 h-8 shrink-0 rounded-full border border-[#E63946]/40 bg-[#E63946]/10 text-[#E63946] flex items-center justify-center text-sm font-mono';
+      checkTitle.textContent=publishing?'Publishing blocked':'Not ready to publish';
+      checkSub.textContent=blocking+' thing'+(blocking===1?'':'s')+' must be fixed before this article can go live.';
+    } else {
+      checkMark.textContent='✓';
+      checkMark.className='w-8 h-8 shrink-0 rounded-full border border-green-500/30 bg-green-500/10 text-green-400 flex items-center justify-center text-sm font-mono';
+      checkTitle.textContent=publishing?'Ready to publish':'Ready for review';
+      checkSub.textContent=warnings.length?warnings.length+' suggestion'+(warnings.length===1?'':'s')+' — none of them block publishing.':'Images, alt text and sizes look good.';
+    }
+
+    all.forEach(function(issue){
+      var li=document.createElement('li');
+      li.className='flex items-start gap-2 border-t border-white/5 pt-2';
+      var dot=document.createElement('span');
+      dot.className='mt-1 w-1.5 h-1.5 rounded-full shrink-0 '+(issue.severity==='error'?'bg-[#E63946]':'bg-amber-400');
+      li.appendChild(dot);
+      var text=document.createElement('div');
+      text.className='min-w-0 flex-1';
+      var message=document.createElement('p');
+      message.className='text-[11px] leading-relaxed '+(issue.severity==='error'?'text-gray-300':'text-gray-400');
+      message.textContent=issue.message;
+      text.appendChild(message);
+      if(issue.detail){
+        var detail=document.createElement('p');
+        detail.className='text-[10px] font-mono text-gray-600 truncate mt-0.5';
+        detail.textContent=issue.detail;
+        text.appendChild(detail);
+      }
+      if(issue.field&&!issue.action){
+        var jump=document.createElement('button');
+        jump.type='button';
+        jump.className='mt-1 text-[10px] font-mono tracking-widest uppercase text-gray-500 underline decoration-white/20 hover:text-white';
+        jump.textContent='Go to field';
+        jump.addEventListener('click',function(){ var el=document.getElementById(issue.field); if(el){ el.focus(); el.scrollIntoView({block:'center'}); } });
+        text.appendChild(jump);
+      }
+      li.appendChild(text);
+      if(issue.action) li.appendChild(actionButton(issue.action.label,issue.action.run));
+      checkItems.appendChild(li);
+    });
+
+    setSaveLabel();
+    return issues;
+  }
+  function scheduleChecks(){ clearTimeout(checksTimer); checksTimer=setTimeout(function(){ renderChecklist(); },180); }
+
+  /* ---------- body + figure list ---------- */
+  function bodyChanged(){
+    pendingInsertAt=null;
+    pendingReplaceLine=null;
+    clearTimeout(figuresTimer);
+    figuresTimer=setTimeout(function(){ refreshFigures(); renderChecklist(); },160);
+    schedulePreview();
+    markDirty();
+  }
+  function healthBadge(fig){
+    if(!fig.src) return { text:'Bad URL', className:'border-[#E63946]/40 text-[#E63946]' };
+    if(fig.loose) return { text:'URL only', className:'border-amber-400/40 text-amber-300' };
+    var health=healthOf(fig);
+    if(health==='checking') return { text:'Checking', className:'border-white/20 text-gray-400' };
+    if(health==='error') return { text:'Not loading', className:'border-[#E63946]/40 text-[#E63946]' };
+    if(!String(fig.alt||'').trim()) return { text:'Needs alt', className:'border-amber-400/40 text-amber-300' };
+    if(!(fig.width&&fig.height)) return { text:'Needs size', className:'border-amber-400/40 text-amber-300' };
+    return { text:'OK', className:'border-green-500/40 text-green-400' };
   }
   function refreshFigures(){
     if(!inlineFigures) return;
-    var figs=[];
-    try{
-      if(window.MinimsaahArticleBody) figs=window.MinimsaahArticleBody.listFigures(bodyEl.value||'');
-    }catch(e){}
+    var figs=currentAnalysis().figures;
     inlineFigureCount.textContent=figs.length+' / '+FIGURE_LIMIT;
     inlineFigures.textContent='';
     if(!figs.length){
       var empty=document.createElement('p');
       empty.className='text-[11px] font-mono text-gray-600';
-      empty.textContent='No inline figures yet.';
+      empty.textContent='No inline figures yet. Use + Add image to place one between paragraphs.';
       inlineFigures.appendChild(empty);
       return;
     }
-    figs.forEach(function(fig, index){
+    figs.forEach(function(fig,index){
       var row=document.createElement('div');
       row.className='flex items-center gap-2 border border-white/10 rounded-sm p-2 bg-white/[0.02]';
 
@@ -270,281 +733,676 @@
 
       var meta=document.createElement('div');
       meta.className='min-w-0 flex-1';
-      var head=document.createElement('p');
-      head.className='text-[10px] font-mono tracking-widest uppercase text-[#E63946]';
-      head.textContent='Fig. '+pad2(index+1)+(fig.width&&fig.height?' · '+fig.width+'×'+fig.height:' · size missing');
+      var head=document.createElement('div');
+      head.className='flex flex-wrap items-center gap-1.5';
+      var name=document.createElement('p');
+      name.className='text-[10px] font-mono tracking-widest uppercase text-[#E63946]';
+      name.textContent=figureLabel(index)+(fig.width&&fig.height?' · '+fig.width+'×'+fig.height:' · size missing');
+      head.appendChild(name);
+      var badge=document.createElement('span');
+      var info=healthBadge(fig);
+      badge.className='text-[8px] font-mono tracking-widest uppercase border px-1.5 py-0.5 rounded-sm '+info.className;
+      badge.textContent=info.text;
+      head.appendChild(badge);
       meta.appendChild(head);
       var alt=document.createElement('p');
       alt.className='text-xs text-gray-300 truncate';
-      alt.textContent=fig.alt||'No alt text';
+      alt.textContent=fig.alt||(fig.loose?'Legacy image URL — add alt text':'No alt text');
       meta.appendChild(alt);
-      if(fig.caption){
+      var captionText=fig.caption||'';
+      if(captionText){
         var cap=document.createElement('p');
         cap.className='text-[11px] text-gray-500 truncate';
-        cap.textContent=fig.caption;
+        cap.textContent=captionText;
         meta.appendChild(cap);
       }
       row.appendChild(meta);
 
       var actions=document.createElement('div');
       actions.className='flex items-center gap-1 shrink-0';
-      [['up','↑','Move figure up'],['down','↓','Move figure down'],['edit','Edit','Edit figure'],['remove','×','Remove figure']].forEach(function(def){
-        var btn=document.createElement('button');
-        btn.type='button';
-        btn.textContent=def[1];
-        btn.title=def[2];
-        btn.setAttribute('aria-label',def[2]);
-        btn.className='w-8 h-8 border border-white/10 rounded-sm text-xs text-gray-300 hover:bg-white/10 touch-manipulation';
-        btn.addEventListener('click', function(){ figureAction(def[0], fig, index); });
-        actions.appendChild(btn);
+      [['up','↑','Move figure up'],['down','↓','Move figure down'],['edit',fig.loose?'Fix':'Edit','Edit figure'],['remove','×','Remove figure']].forEach(function(def){
+        var actionBtn=document.createElement('button');
+        actionBtn.type='button';
+        actionBtn.textContent=def[1];
+        actionBtn.title=def[2];
+        actionBtn.setAttribute('aria-label',def[2]);
+        actionBtn.className='w-8 h-8 border border-white/10 rounded-sm text-xs text-gray-300 hover:bg-white/10 touch-manipulation';
+        actionBtn.addEventListener('click',function(){ figureAction(def[0],fig,index); });
+        actions.appendChild(actionBtn);
       });
       row.appendChild(actions);
       inlineFigures.appendChild(row);
     });
+    requestFigureHealth(figs);
   }
-  function figureAction(action, fig, index){
+  function figureAction(action,fig,index){
     if(action==='up'||action==='down'){
-      bodyEl.value=window.MinimsaahArticleBody.moveFigure(bodyEl.value, index, action==='up'?-1:1);
-      refreshFigures(); scheduleBodyPreview();
+      bodyEl.value=AB.moveFigure(bodyEl.value,index,action==='up'?-1:1);
+      refreshFigures(); schedulePreview(); renderChecklist(); markDirty();
       return;
     }
     if(action==='remove'){
-      if(!window.confirm('Remove Fig. '+pad2(index+1)+' from the article?')) return;
-      bodyEl.value=window.MinimsaahArticleBody.removeFigure(bodyEl.value, index);
+      if(!window.confirm('Remove '+figureLabel(index)+' from the article?')) return;
+      bodyEl.value=AB.removeFigure(bodyEl.value,index);
       if(inlineEditing===index) resetInlineFields();
       else if(inlineEditing>index) inlineEditing-=1;
       inlineStatus.textContent='Figure removed.';
-      refreshFigures(); scheduleBodyPreview();
+      refreshFigures(); schedulePreview(); renderChecklist(); markDirty();
       return;
     }
-    inlineAlt.value=fig.alt||'';
-    inlineCaption.value=fig.caption||'';
-    inlineUrl.value=fig.url||fig.src||'';
-    setInlineDims(fig.width, fig.height, 'Size missing — reload the image or paste its URL to detect it.');
-    setInlinePreview(fig.src||fig.url);
-    inlineEditing=index;
-    inlineInsert.textContent='Update figure';
-    inlineCancel.classList.remove('hidden');
-    inlineStatus.textContent='Editing Fig. '+pad2(index+1)+'.';
-    inlineAlt.focus();
+    startFigureEdit(fig,index);
+  }
+
+  /* ---------- inline editor ---------- */
+  function setInlineDims(width,height,message){
+    var w=parseInt(width,10),h=parseInt(height,10);
+    if(w>0&&h>0&&w<=20000&&h<=20000){
+      inlineDims={width:w,height:h};
+      inlineDimsEl.textContent=w+' × '+h+' px — the article reserves this ratio.';
+    } else {
+      inlineDims={width:null,height:null};
+      inlineDimsEl.textContent=message||'Size unknown. Publishing needs a real width and height.';
+    }
+  }
+  function setInlinePreview(url){
+    var clean=AB?AB.cleanUrl(url):'';
+    if(clean){
+      inlinePreview.src=clean;
+      inlinePreviewWrap.classList.remove('hidden');
+    } else {
+      inlinePreview.removeAttribute('src');
+      inlinePreviewWrap.classList.add('hidden');
+    }
+  }
+  function resolveRemoteDims(url){
+    return new Promise(function(resolve){
+      var img=new Image(),done=false;
+      var timer=setTimeout(function(){ if(done)return; done=true; img.src=''; resolve(null); },5000);
+      img.onload=function(){ if(done)return; done=true; clearTimeout(timer); resolve({width:img.naturalWidth,height:img.naturalHeight}); };
+      img.onerror=function(){ if(done)return; done=true; clearTimeout(timer); resolve(null); };
+      img.src=url;
+    });
   }
   function resetInlineFields(){
     inlineAlt.value='';
     inlineCaption.value='';
     inlineUrl.value='';
     inlineEditing=-1;
+    pendingReplaceLine=null;
+    pendingInsertAt=null;
     inlineInsert.textContent='Insert into article';
-    inlineCancel.classList.add('hidden');
-    setInlineDims(null, null, 'Size is detected from the image and reserved in the article to prevent layout shift.');
+    inlineEditor.classList.add('hidden');
+    setInlineDims(null,null,'Size is detected from the image and reserved in the article to prevent layout shift.');
     inlinePreview.removeAttribute('src');
     inlinePreviewWrap.classList.add('hidden');
   }
-
-  inlinePreview.addEventListener('load', function(){
-    if(inlinePreview.naturalWidth&&inlinePreview.naturalHeight){
-      setInlineDims(inlinePreview.naturalWidth, inlinePreview.naturalHeight);
+  function openInlineEditor(opts){
+    opts=opts||{};
+    inlineEditor.classList.remove('hidden');
+    inlineEditing=-1;
+    pendingReplaceLine=opts.replaceLine!=null?opts.replaceLine:null;
+    pendingInsertAt=opts.selection||null;
+    inlineEditorTitle.textContent=opts.replaceLine!=null?'Fix image line':'Add inline image';
+    inlineInsert.textContent=opts.replaceLine!=null?'Replace line':'Insert into article';
+    inlineStatus.textContent='';
+    if(opts.url){
+      inlineUrl.value=opts.url;
+      setInlinePreview(opts.url);
+      setInlineDims(null,null,'Detecting image size…');
+      resolveRemoteDims(AB?AB.cleanUrl(opts.url):'').then(function(dims){
+        if(dims) setInlineDims(dims.width,dims.height);
+        else setInlineDims(null,null,'Size unknown. Check the URL or pick a working image.');
+      });
+    } else {
+      inlineUrl.value='';
+      setInlineDims(null,null,'Size is detected from the image and reserved in the article to prevent layout shift.');
+      inlinePreview.removeAttribute('src');
+      inlinePreviewWrap.classList.add('hidden');
     }
+    inlineEditor.scrollIntoView({behavior:'smooth',block:'nearest'});
+    setTimeout(function(){ (inlineUrl.value?inlineAlt:inlineUrl).focus(); },80);
+  }
+  function startFigureEdit(fig,index){
+    if(!fig) return;
+    inlineEditor.classList.remove('hidden');
+    inlineEditing=index;
+    pendingReplaceLine=null;
+    pendingInsertAt=null;
+    inlineEditorTitle.textContent='Edit '+figureLabel(index);
+    inlineAlt.value=fig.alt||'';
+    inlineCaption.value=fig.caption||'';
+    inlineUrl.value=fig.url||fig.src||'';
+    setInlineDims(fig.width,fig.height,fig.loose?'Legacy URL — size will be detected when you update.':'Size missing — reload the image or paste its URL to detect it.');
+    setInlinePreview(fig.src||fig.url);
+    inlineInsert.textContent='Update figure';
+    inlineStatus.textContent=fig.loose?'This image was pasted as a plain URL. Add alt text; Update converts it to a figure.':'Editing '+figureLabel(index)+'.';
+    if(!fig.width||!fig.height){
+      var clean=AB?AB.cleanUrl(fig.src||fig.url):'';
+      if(clean) resolveRemoteDims(clean).then(function(dims){ if(dims) setInlineDims(dims.width,dims.height); });
+    }
+    inlineEditor.scrollIntoView({behavior:'smooth',block:'nearest'});
+    setTimeout(function(){ inlineAlt.focus(); },80);
+  }
+
+  document.getElementById('add-image').addEventListener('click',function(){
+    var start=typeof bodyEl.selectionStart==='number'?bodyEl.selectionStart:bodyEl.value.length;
+    var end=typeof bodyEl.selectionEnd==='number'?bodyEl.selectionEnd:start;
+    openInlineEditor({ selection:{start:start,end:end} });
   });
-  inlinePreview.addEventListener('error', function(){
-    if(inlinePreview.getAttribute('src')) setInlineDims(null, null, 'That image could not be loaded. Check the URL before publishing.');
+  document.getElementById('pick-image').addEventListener('click',function(){ openMediaPicker(); });
+  inlinePick.addEventListener('click',function(){ openMediaPicker(); });
+  inlineCancel.addEventListener('click',function(){ resetInlineFields(); });
+  inlinePreview.addEventListener('load',function(){
+    if(inlinePreview.naturalWidth&&inlinePreview.naturalHeight) setInlineDims(inlinePreview.naturalWidth,inlinePreview.naturalHeight);
   });
-  inlineUrl.addEventListener('input', function(){
+  inlinePreview.addEventListener('error',function(){
+    if(inlinePreview.getAttribute('src')) setInlineDims(null,null,'That image could not be loaded. Check the URL before publishing.');
+  });
+  inlineUrl.addEventListener('input',function(){
     clearTimeout(urlPreviewTimer);
-    setInlineDims(null, null, 'Detecting image size…');
+    setInlineDims(null,null,'Detecting image size…');
     urlPreviewTimer=setTimeout(function(){ setInlinePreview(inlineUrl.value); },300);
   });
-  bodyEl.addEventListener('input', function(){
-    clearTimeout(figuresTimer);
-    figuresTimer=setTimeout(refreshFigures,200);
-    scheduleBodyPreview();
+  [inlineAlt,inlineCaption,inlineUrl].forEach(function(el){
+    el.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); inlineInsert.click(); } });
   });
-  if(bodyPreviewDetails){
-    bodyPreviewDetails.addEventListener('toggle', function(){
-      if(bodyPreviewDetails.open) renderBodyPreview();
-    });
-  }
-  inlineCancel.addEventListener('click', function(){
-    resetInlineFields();
-    inlineStatus.textContent='Edit cancelled.';
-  });
-  inlineFile.addEventListener('change', async function(e){
-    var f=e.target.files[0];
-    if(!f) return;
+
+  inlineFile.addEventListener('change',async function(e){
+    var f=e.target.files&&e.target.files[0];
+    if(!f||inlineUploading) return;
+    inlineUploading=true;
+    inlineFile.disabled=true;
+    var lbl=document.getElementById('inline-upload-label');
+    if(lbl){ lbl.classList.add('opacity-50','pointer-events-none'); lbl.setAttribute('aria-busy','true'); }
+    inlineStatus.textContent='Uploading and optimizing image…';
     try{
-      Admin.toast('Optimizing and uploading image…');
+      toast('Optimizing and uploading image…');
       var data;
-      var meta={ alt: inlineAlt.value.trim(), caption: inlineCaption.value.trim() };
-      if(Admin.useSupabase()){ data=await Admin.supaUpload(f, meta, { imagesOnly:true }); }
-      else { var fd=new FormData(); fd.append('file', f); data=await Admin.request('/media/upload',{method:'POST',body:fd}); }
+      var meta={ alt:inlineAlt.value.trim(), caption:inlineCaption.value.trim() };
+      if(Admin.useSupabase()){ data=await Admin.supaUpload(f,meta,{imagesOnly:true}); }
+      else { var fd=new FormData(); fd.append('file',f); data=await Admin.request('/media/upload',{method:'POST',body:fd}); }
       inlineUrl.value=data.url;
-      setInlineDims(data.width, data.height, 'Detecting image size…');
+      setInlineDims(data.width,data.height,'Detecting image size…');
       setInlinePreview(data.url);
       inlineStatus.textContent='Uploaded'+(data.width?' at '+data.width+' × '+data.height:'')+'. Add alt text, then insert.';
       if(!inlineAlt.value.trim()) inlineAlt.focus();
-      Admin.toast('Image uploaded');
-    }catch(ex){ Admin.toast(ex.message,'error'); }
-    finally { e.target.value=''; }
-  });
-  inlineInsert.addEventListener('click', async function(){
-    if(!window.MinimsaahArticleBody) return;
-    if(inlineInsert.disabled) return;
-    var alt=inlineAlt.value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim();
-    var caption=inlineCaption.value.replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim();
-    var url=inlineCleanUrl(inlineUrl.value);
-    if(!alt){ Admin.toast('Add alt text first — readers who cannot see the image need it','error'); inlineAlt.focus(); return; }
-    if(!url){ Admin.toast('Image URL must start with https:// or /','error'); inlineUrl.focus(); return; }
-    var figs=window.MinimsaahArticleBody.listFigures(bodyEl.value||'');
-    if(inlineEditing<0&&figs.length>=FIGURE_LIMIT){
-      Admin.toast('This article already holds '+FIGURE_LIMIT+' inline figures','error');
-      return;
+      toast('Image uploaded');
+    }catch(ex){
+      inlineStatus.textContent='Upload failed: '+(ex.message||'unknown error');
+      toast(ex.message,'error');
+    }finally{
+      inlineUploading=false;
+      inlineFile.disabled=false;
+      if(lbl){ lbl.classList.remove('opacity-50','pointer-events-none'); lbl.removeAttribute('aria-busy'); }
+      e.target.value='';
     }
-    if(!inlineDims.width||!inlineDims.height){
-      inlineInsert.disabled=true;
-      inlineStatus.textContent='Checking image size…';
-      var measured=await resolveRemoteDims(url);
-      if(measured) setInlineDims(measured.width, measured.height);
-      inlineInsert.disabled=false;
-    }
-    var token=window.MinimsaahArticleBody.serializeFigure({
-      alt: alt,
-      caption: caption,
-      url: url,
-      width: inlineDims.width,
-      height: inlineDims.height,
-      hasCaption: true,
-    });
-    if(inlineEditing>=0){
-      bodyEl.value=window.MinimsaahArticleBody.updateFigure(bodyEl.value, inlineEditing, {
-        alt: alt, caption: caption, url: url,
-        width: inlineDims.width, height: inlineDims.height, hasCaption: true,
-      });
-      inlineStatus.textContent='Figure updated.';
-      Admin.toast('Figure updated');
-    } else {
-      var start=typeof bodyEl.selectionStart==='number'?bodyEl.selectionStart:bodyEl.value.length;
-      var end=typeof bodyEl.selectionEnd==='number'?bodyEl.selectionEnd:start;
-      var before=bodyEl.value.slice(0,start);
-      var after=bodyEl.value.slice(end);
-      var prefix=(before && !/\n$/.test(before)) ? '\n' : '';
-      var suffix=(after && !/^\n/.test(after)) ? '\n' : '';
-      var insert=prefix+token+suffix;
-      bodyEl.value=before+insert+after;
-      var pos=before.length+insert.length;
-      try{ bodyEl.selectionStart=bodyEl.selectionEnd=pos; bodyEl.focus(); }catch(e){}
-      inlineStatus.textContent=inlineDims.width
-        ? 'Inserted with a reserved '+inlineDims.width+' × '+inlineDims.height+' ratio.'
-        : 'Inserted without a size. Publishing is blocked until the size is known.';
-      Admin.toast('Image inserted');
-    }
-    resetInlineFields();
-    refreshFigures();
-    scheduleBodyPreview();
-  });
-  // Enter in any inline field inserts the image instead of submitting the
-  // whole article form.
-  [inlineAlt, inlineCaption, inlineUrl].forEach(function(el){
-    el.addEventListener('keydown', function(e){
-      if(e.key==='Enter'){ e.preventDefault(); inlineInsert.click(); }
-    });
   });
 
-  // load edit
+  inlineInsert.addEventListener('click',async function(){
+    if(!AB||inlineInserting) return;
+    var alt=cleanText(inlineAlt.value);
+    var caption=cleanText(inlineCaption.value);
+    var url=AB.cleanUrl(inlineUrl.value);
+    if(!alt){ toast('Add alt text first — readers who cannot see the image need it','error'); inlineAlt.focus(); return; }
+    if(alt.length>300){ toast('Alt text must be 300 characters or less','error'); inlineAlt.focus(); return; }
+    if(caption.length>300){ toast('Caption must be 300 characters or less','error'); inlineCaption.focus(); return; }
+    if(!url){ toast('Image URL must start with https:// or /','error'); inlineUrl.focus(); return; }
+    var figs=currentAnalysis().figures;
+    if(inlineEditing<0&&pendingReplaceLine==null&&figs.length>=FIGURE_LIMIT){
+      toast('This article already holds '+FIGURE_LIMIT+' inline figures','error');
+      return;
+    }
+    var tokenLine=-1, focusIndex=-1;
+    inlineInserting=true;
+    inlineInsert.disabled=true;
+    try{
+      if(!inlineDims.width||!inlineDims.height){
+        inlineStatus.textContent='Checking image size…';
+        var measured=await resolveRemoteDims(url);
+        if(measured) setInlineDims(measured.width,measured.height);
+      }
+      var patch={ alt:alt, caption:caption, url:url, width:inlineDims.width, height:inlineDims.height, hasCaption:true };
+      var token=AB.serializeFigure(patch);
+      if(inlineEditing>=0){
+        var current=figs[inlineEditing];
+        tokenLine=current?current.lineIndex:-1;
+        bodyEl.value=AB.updateFigure(bodyEl.value,inlineEditing,patch);
+        inlineStatus.textContent='Figure updated.';
+        toast('Figure updated');
+      } else if(pendingReplaceLine!=null){
+        tokenLine=pendingReplaceLine;
+        bodyEl.value=replaceLine(bodyEl.value,pendingReplaceLine,token);
+        inlineStatus.textContent='Image line repaired.';
+        toast('Image line converted to a figure');
+      } else {
+        var start=pendingInsertAt?pendingInsertAt.start:(typeof bodyEl.selectionStart==='number'?bodyEl.selectionStart:bodyEl.value.length);
+        var end=pendingInsertAt?pendingInsertAt.end:(typeof bodyEl.selectionEnd==='number'?bodyEl.selectionEnd:start);
+        if(!(start<=end)) { start=bodyEl.value.length; end=start; }
+        var before=bodyEl.value.slice(0,start);
+        var after=bodyEl.value.slice(end);
+        var prefix=(before&&!/\n$/.test(before))?'\n':'';
+        var suffix=(after&&!/^\n/.test(after))?'\n':'';
+        var insert=prefix+token+suffix;
+        bodyEl.value=before+insert+after;
+        tokenLine=(before+prefix).split('\n').length-1;
+        var pos=before.length+insert.length;
+        try{ bodyEl.selectionStart=bodyEl.selectionEnd=pos; bodyEl.focus(); }catch(e){}
+        inlineStatus.textContent=inlineDims.width?'Inserted with a reserved '+inlineDims.width+' × '+inlineDims.height+' ratio.':'Inserted without a size. Publishing is blocked until the size is known.';
+        toast('Image inserted');
+      }
+      var afterFigs=currentAnalysis().figures;
+      for(var i=0;i<afterFigs.length;i++){ if(afterFigs[i].lineIndex===tokenLine){ focusIndex=i; break; } }
+      resetInlineFields();
+      refreshFigures();
+      renderPreview();
+      renderChecklist();
+      markDirty();
+    } finally {
+      inlineInserting=false;
+      inlineInsert.disabled=false;
+    }
+    if(focusIndex>=0&&isPreviewOpen()){
+      setTimeout(function(){
+        var rendered=bodyPreview.querySelectorAll('.article-figure');
+        if(rendered[focusIndex]) rendered[focusIndex].scrollIntoView({behavior:'smooth',block:'center'});
+      },120);
+    }
+  });
+
+  /* ---------- media picker ---------- */
+  function openMediaPicker(){
+    if(!mediaModal.classList.contains('hidden')) return;
+    mediaLastFocus=document.activeElement;
+    mediaModal.classList.remove('hidden');
+    syncBodyScroll();
+    mediaPage=1;
+    loadMedia(1);
+    setTimeout(function(){ try{ mediaSearch.focus(); }catch(e){} },0);
+  }
+  function closeMediaPicker(){
+    if(mediaModal.classList.contains('hidden')) return;
+    mediaModal.classList.add('hidden');
+    syncBodyScroll();
+    var target=mediaLastFocus;
+    mediaLastFocus=null;
+    if(target&&typeof target.focus==='function'&&target.isConnected!==false){
+      try{ target.focus({preventScroll:true}); }catch(e){ try{ target.focus(); }catch(e2){} }
+    }
+  }
+  function updateMediaPager(){
+    var label='Page '+mediaPage;
+    if(mediaTotalPages>1) label+=' of '+mediaTotalPages;
+    if(mediaTotal) label+=' · '+mediaTotal+' item'+(mediaTotal===1?'':'s');
+    mediaPageInfo.textContent=label;
+    mediaPrev.disabled=mediaPage<=1||mediaUploading;
+    mediaNext.disabled=mediaPage>=mediaTotalPages||mediaUploading;
+  }
+  async function loadMedia(page){
+    page=Math.max(1,parseInt(page,10)||1);
+    var seq=++mediaReqSeq;
+    mediaPage=page;
+    mediaStatus.textContent=mediaQuery?'Searching media…':'Loading media…';
+    mediaPrev.disabled=true;
+    mediaNext.disabled=true;
+    try{
+      var items=[], total=0, totalPages=1;
+      if(Admin.useSupabase()){
+        var opts={page:page,limit:48,orderBy:'created_at',searchFields:['original_name','filename','alt','caption']};
+        if(mediaQuery) opts.search=mediaQuery;
+        var res=await Admin.supaList('media',opts);
+        items=res.items||[];
+        var meta=res.meta||{};
+        total=typeof meta.total==='number'?meta.total:items.length;
+        totalPages=Math.max(1,meta.totalPages||Math.ceil(total/48)||1);
+      } else {
+        var qs='?page='+page+'&limit=48'+(mediaQuery?'&search='+encodeURIComponent(mediaQuery):'');
+        var list=await Admin.request('/media'+qs);
+        items=list.items||list.data||list||[];
+        if(!Array.isArray(items)) items=[];
+        total=list.meta&&typeof list.meta.total==='number'?list.meta.total:items.length;
+        totalPages=Math.max(1,(list.meta&&list.meta.totalPages)||Math.ceil(total/48)||1);
+      }
+      if(seq!==mediaReqSeq) return;
+      mediaTotal=total;
+      mediaTotalPages=totalPages;
+      mediaPage=page;
+      mediaLoaded=true;
+      mediaItems=(Array.isArray(items)?items:[]).filter(function(it){
+        if(!it||!it.url) return false;
+        var mime=it.mimeType||it.mime_type||'';
+        return !mime||String(mime).indexOf('image/')===0;
+      });
+      renderMediaGrid();
+    }catch(ex){
+      if(seq!==mediaReqSeq) return;
+      mediaGrid.textContent='';
+      mediaTotal=0;
+      mediaTotalPages=1;
+      updateMediaPager();
+      mediaStatus.textContent='Could not load media: '+(ex.message||'unknown error');
+    }
+  }
+  function renderMediaGrid(){
+    mediaGrid.textContent='';
+    updateMediaPager();
+    if(!mediaItems.length){
+      mediaStatus.textContent=mediaQuery?'No images match “'+mediaQuery+'”. Try another search.':'No images yet. Use Upload image to add one.';
+      return;
+    }
+    mediaStatus.textContent=mediaItems.length+' image'+(mediaItems.length===1?'':'s')+' on this page · tap one to use it';
+    mediaItems.forEach(function(it){
+      var card=document.createElement('button');
+      card.type='button';
+      card.className='group text-left border border-white/10 rounded-sm overflow-hidden bg-white/[0.02] hover:border-[#E63946]/50 focus:border-[#E63946]/50';
+      var frame=document.createElement('div');
+      frame.className='aspect-[4/3] bg-[#111] overflow-hidden';
+      var img=document.createElement('img');
+      img.src=it.url;
+      img.alt=it.alt||'';
+      img.loading='lazy';
+      img.className='w-full h-full object-cover group-hover:scale-[1.02] transition-transform';
+      frame.appendChild(img);
+      card.appendChild(frame);
+      var label=document.createElement('p');
+      label.className='text-[10px] font-mono text-gray-400 truncate px-2 py-2';
+      label.textContent=it.originalName||it.original_name||it.fileName||it.url.split('/').pop();
+      card.appendChild(label);
+      card.addEventListener('click',function(){ chooseMedia(it); });
+      mediaGrid.appendChild(card);
+    });
+  }
+  function chooseMedia(it){
+    inlineEditor.classList.remove('hidden');
+    inlineUrl.value=it.url;
+    if(!inlineAlt.value.trim()&&it.alt) inlineAlt.value=it.alt;
+    setInlinePreview(it.url);
+    setInlineDims(it.width,it.height,'Detecting image size…');
+    resolveRemoteDims(it.url).then(function(dims){
+      if(dims) setInlineDims(dims.width,dims.height);
+      else setInlineDims(null,null,'That image could not be loaded. Pick another file.');
+    });
+    inlineStatus.textContent='Selected '+(it.originalName||it.original_name||'image')+'. Add alt text, then insert.';
+    closeMediaPicker();
+    inlineAlt.focus();
+  }
+  mediaClose.addEventListener('click',closeMediaPicker);
+  mediaModal.addEventListener('click',function(e){ if(e.target===mediaModal) closeMediaPicker(); });
+  mediaSearch.addEventListener('input',function(){
+    clearTimeout(mediaSearchTimer);
+    mediaSearchTimer=setTimeout(function(){
+      mediaQuery=String(mediaSearch.value||'').trim().slice(0,100);
+      loadMedia(1);
+    },250);
+  });
+  mediaPrev.addEventListener('click',function(){ if(mediaPage>1) loadMedia(mediaPage-1); });
+  mediaNext.addEventListener('click',function(){ if(mediaPage<mediaTotalPages) loadMedia(mediaPage+1); });
+  mediaUploadBtn.addEventListener('click',function(){ if(!mediaUploading) mediaUpload.click(); });
+  mediaUpload.addEventListener('change',async function(e){
+    var f=e.target.files&&e.target.files[0];
+    if(!f||mediaUploading) return;
+    mediaUploading=true;
+    mediaUploadBtn.disabled=true;
+    mediaUploadBtn.classList.add('opacity-40');
+    mediaUploadBtn.setAttribute('aria-busy','true');
+    mediaStatus.textContent='Uploading and optimizing image…';
+    try{
+      var data;
+      if(Admin.useSupabase()){ data=await Admin.supaUpload(f,null,{imagesOnly:true}); }
+      else { var fd=new FormData(); fd.append('file',f); data=await Admin.request('/media/upload',{method:'POST',body:fd}); }
+      mediaQuery='';
+      mediaSearch.value='';
+      mediaStatus.textContent='Uploaded. Refreshing library…';
+      toast('Image uploaded to library');
+      await loadMedia(1);
+    }catch(ex){
+      mediaStatus.textContent='Upload failed: '+(ex.message||'unknown error');
+      toast(ex.message,'error');
+    }finally{
+      mediaUploading=false;
+      mediaUploadBtn.disabled=false;
+      mediaUploadBtn.classList.remove('opacity-40');
+      mediaUploadBtn.removeAttribute('aria-busy');
+      e.target.value='';
+      if(!mediaModal.classList.contains('hidden')) updateMediaPager();
+    }
+  });
+  mediaModal.addEventListener('keydown',function(e){
+    if(mediaModal.classList.contains('hidden')) return;
+    if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeMediaPicker(); return; }
+    if(e.key!=='Tab') return;
+    var nodes=mediaModal.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], select:not([disabled]), textarea:not([disabled])');
+    var list=[];
+    for(var i=0;i<nodes.length;i++){
+      var n=nodes[i];
+      if(n.hidden||n.tabIndex<0) continue;
+      if(n.getAttribute&&n.getAttribute('aria-hidden')==='true') continue;
+      if(n.closest&&n.closest('.hidden')) continue;
+      list.push(n);
+    }
+    if(!list.length){ e.preventDefault(); return; }
+    var first=list[0], last=list[list.length-1], active=document.activeElement;
+    if(e.shiftKey){
+      if(active===first||!mediaModal.contains(active)){ e.preventDefault(); last.focus(); }
+    } else if(active===last||!mediaModal.contains(active)){
+      e.preventDefault(); first.focus();
+    }
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape') return;
+    if(!mediaModal.classList.contains('hidden')){ closeMediaPicker(); return; }
+    if(!previewPanel.classList.contains('hidden')) closePreview();
+  });
+
+  /* ---------- paste guard ---------- */
+  function singleImageUrl(text){
+    var s=String(text||'').trim();
+    if(!s||/\s/.test(s.replace(/^\(|\)$/g,''))) return '';
+    var m=s.match(/^<((?:https?:\/\/|\/)[^>\s]+)>$/i)||s.match(/^\(\s*((?:https?:\/\/|\/)[^\s()]+)\s*\)$/i)||s.match(/^((?:https?:\/\/|\/)[^\s()]+)$/i);
+    if(!m||!AB||!AB.looksLikeImageUrl(m[1])) return '';
+    return m[1];
+  }
+  bodyEl.addEventListener('paste',function(e){
+    var clipboard=e.clipboardData||window.clipboardData;
+    var text=clipboard?clipboard.getData('text'):'';
+    var url=singleImageUrl(text);
+    if(!url) return;
+    e.preventDefault();
+    openInlineEditor({ url:url, selection:{start:bodyEl.selectionStart,end:bodyEl.selectionEnd} });
+    toast('Image URL captured. Add alt text, then insert it as a figure.');
+  });
+  bodyEl.addEventListener('input',bodyChanged);
+
+  /* ---------- cover + story fields ---------- */
+  coverInput.addEventListener('input',function(){
+    if(coverInput.value.trim()){ coverImg.src=coverInput.value.trim(); coverPreview.classList.remove('hidden'); }
+    else coverPreview.classList.add('hidden');
+    renderPreview(); scheduleChecks(); markDirty();
+  });
+  document.getElementById('file').addEventListener('change',async function(e){
+    var f=e.target.files&&e.target.files[0];
+    if(!f||coverUploading) return;
+    coverUploading=true;
+    var input=e.target;
+    input.disabled=true;
+    if(coverUploadLabel){ coverUploadLabel.classList.add('opacity-50','pointer-events-none'); coverUploadLabel.setAttribute('aria-busy','true'); }
+    try{
+      toast('Uploading and optimizing cover…');
+      var data;
+      if(Admin.useSupabase()){ data=await Admin.supaUpload(f,null,{imagesOnly:true}); }
+      else { var fd=new FormData(); fd.append('file',f); data=await Admin.request('/media/upload',{method:'POST',body:fd}); }
+      coverInput.value=data.url;
+      coverImg.src=data.url;
+      coverPreview.classList.remove('hidden');
+      toast('Cover uploaded');
+      renderPreview(); renderChecklist(); markDirty();
+    }catch(ex){ toast(ex.message,'error'); }
+    finally{
+      coverUploading=false;
+      input.disabled=false;
+      if(coverUploadLabel){ coverUploadLabel.classList.remove('opacity-50','pointer-events-none'); coverUploadLabel.removeAttribute('aria-busy'); }
+      e.target.value='';
+    }
+  });
+  titleEl.addEventListener('input',function(){
+    if(autoSlug) slugEl.value=Admin.slugify(titleEl.value);
+    schedulePreview(); scheduleChecks(); markDirty();
+  });
+  slugEl.addEventListener('input',function(){ autoSlug=false; });
+  excerptEl.addEventListener('input',function(){ schedulePreview(); scheduleChecks(); markDirty(); });
+  categoryEl.addEventListener('change',function(){ schedulePreview(); scheduleChecks(); markDirty(); });
+  tagsEl.addEventListener('input',function(){ schedulePreview(); markDirty(); });
+  statusEl.addEventListener('change',function(){ renderChecklist(); setSaveLabel(); markDirty(); });
+  form.addEventListener('input',function(){ dirty=true; });
+  form.addEventListener('change',function(){ dirty=true; });
+  window.addEventListener('beforeunload',function(e){
+    if(!dirty) return;
+    e.preventDefault();
+    e.returnValue='';
+    return '';
+  });
+
+  /* ---------- load edit ---------- */
+  function fillForm(it){
+    titleEl.value=it.title||'';
+    slugEl.value=it.slug||'';
+    categoryEl.value=it.category||'FEATURE';
+    excerptEl.value=it.excerpt||'';
+    bodyEl.value=it.body||'';
+    if(it.coverImage||it.cover_image){
+      coverInput.value=it.coverImage||it.cover_image;
+      coverImg.src=coverInput.value;
+      coverPreview.classList.remove('hidden');
+    }
+    tagsEl.value=(it.tags||[]).join(', ');
+    statusEl.value=it.status||'DRAFT';
+    featuredEl.checked=!!it.featured;
+    autoSlug=false;
+    setSaveLabel();
+    refreshFigures();
+    renderPreview();
+    renderChecklist();
+  }
   if(isEdit){
     (async function(){
       try{
-        var it=Admin.useSupabase()? await Admin.supaOne('articles',id) : await Admin.request('/articles/'+encodeURIComponent(id));
-        titleEl.value=it.title||'';
-        slugEl.value=it.slug||'';
-        document.getElementById('category').value=it.category||'FEATURE';
-        document.getElementById('excerpt').value=it.excerpt||'';
-        document.getElementById('body').value=it.body||'';
-        if(it.coverImage){ coverInput.value=it.coverImage; coverImg.src=it.coverImage; coverPreview.classList.remove('hidden'); }
-        document.getElementById('tags').value=(it.tags||[]).join(', ');
-        document.getElementById('status').value=it.status||'DRAFT';
-        document.getElementById('featured').checked=!!it.featured;
-        autoSlug=false;
-        refreshFigures();
-      }catch(e){ Admin.toast(e.message,'error'); }
+        var it=Admin.useSupabase()?await Admin.supaOne('articles',id):await Admin.request('/articles/'+encodeURIComponent(id));
+        fillForm(it);
+      }catch(e){ toast(e.message,'error'); }
     })();
+  } else {
+    setSaveLabel();
+    renderPreview();
+    renderChecklist();
   }
 
-  document.getElementById('form').addEventListener('submit', async function(e){
+  /* ---------- save ---------- */
+  function showError(message){ err.textContent=message; err.classList.remove('hidden'); okEl.classList.add('hidden'); }
+  function problemMessage(problem,figures){
+    var line=problem.lineIndex+1;
+    if(problem.kind==='loose-image-url') return 'Line '+line+' is a plain image URL. Open it in the checklist and convert it to a figure before publishing.';
+    if(problem.kind==='malformed-figure') return 'Line '+line+' looks like a broken image line. Fix or remove it before publishing.';
+    if(problem.kind==='markdown-image-link') return 'Line '+line+' is a Markdown link, not an image figure. Convert it before publishing.';
+    if(problem.kind==='image-url-in-text') return 'Line '+line+' contains an image URL inside a paragraph. Move it into a figure before publishing.';
+    if(problem.kind==='unsafe-image-url'){ var index=problem.figureIndex; return 'Figure '+(index+1)+' has an image URL that is not allowed. Use https:// or a site-relative path.'; }
+    return 'Line '+line+' has an image problem. Open the checklist to fix it.';
+  }
+  form.addEventListener('submit',async function(e){
     e.preventDefault();
-    var err=document.getElementById('err'); var ok=document.getElementById('ok');
-    err.classList.add('hidden'); ok.classList.add('hidden');
-    var btn=document.getElementById('btn'); btn.textContent='Saving…'; btn.disabled=true;
-    // Hard input checks. First bad box stops save and gets focus.
-    function bad(boxId, msg){ err.textContent=msg; err.classList.remove('hidden'); btn.textContent='Save Article'; btn.disabled=false; try{ document.getElementById(boxId).focus(); }catch(e){} return null; }
-    var cTitle=Admin.cleanField(titleEl.value, { label:'Title', max:200, noCode:true });
-    if(!cTitle.ok) return bad('title', cTitle.message);
+    if(isSaving) return;
+    err.classList.add('hidden'); okEl.classList.add('hidden');
+    isSaving=true;
+    btn.textContent='Saving…'; btn.disabled=true;
+    function bad(boxId,message,lineIndex){
+      showError(message);
+      isSaving=false;
+      btn.textContent=saveLabel(); btn.disabled=false;
+      try{ document.getElementById(boxId).focus(); }catch(ex){}
+      if(typeof lineIndex==='number') focusBodyLine(lineIndex);
+      return null;
+    }
+    var cTitle=Admin.cleanField(titleEl.value,{label:'Title',max:200,noCode:true});
+    if(!cTitle.ok) return bad('title',cTitle.message);
     var rawSlug=slugEl.value.trim();
-    var cSlug=rawSlug ? Admin.cleanField(rawSlug, { label:'Slug', max:120, slug:true }) : { ok:true, value:'' };
-    if(!cSlug.ok) return bad('slug', cSlug.message);
-    var cExcerpt=Admin.cleanField(document.getElementById('excerpt').value, { label:'Excerpt', max:2000, allowEmpty:true });
-    if(!cExcerpt.ok) return bad('excerpt', cExcerpt.message);
-    var cBody=Admin.cleanField(document.getElementById('body').value, { label:'Body', max:100000 });
-    if(!cBody.ok) return bad('body', cBody.message);
-    var cCover=Admin.cleanField(coverInput.value, { label:'Cover image link', max:2000, allowEmpty:true, urlHttps:true });
-    if(!cCover.ok) return bad('coverImage', cCover.message);
-    var rawTags=document.getElementById('tags').value.split(',').map(function(s){return s.trim();}).filter(Boolean);
-    if(rawTags.length>10) return bad('tags', 'Tags must be 10 or less.');
+    var cSlug=rawSlug?Admin.cleanField(rawSlug,{label:'Slug',max:120,slug:true}):{ok:true,value:''};
+    if(!cSlug.ok) return bad('slug',cSlug.message);
+    var cExcerpt=Admin.cleanField(excerptEl.value,{label:'Excerpt',max:2000,allowEmpty:true});
+    if(!cExcerpt.ok) return bad('excerpt',cExcerpt.message);
+    var cBody=Admin.cleanField(bodyEl.value,{label:'Body',max:100000});
+    if(!cBody.ok) return bad('body',cBody.message);
+    var cCover=Admin.cleanField(coverInput.value,{label:'Cover image link',max:2000,allowEmpty:true,urlHttps:true});
+    if(!cCover.ok) return bad('coverImage',cCover.message);
+    var rawTags=tagsEl.value.split(',').map(function(s){return s.trim();}).filter(Boolean);
+    if(rawTags.length>10) return bad('tags','Tags must be 10 or less.');
     var cTags=[];
-    for(var ti=0; ti<rawTags.length; ti++){
-      var ct=Admin.cleanField(rawTags[ti], { label:'Tag '+(ti+1), max:40, noCode:true });
-      if(!ct.ok) return bad('tags', ct.message);
-      if(!/^[A-Za-z0-9 \-]+$/.test(ct.value)) return bad('tags', 'Tag '+(ti+1)+' must be letters, numbers, space and dash only.');
+    for(var ti=0;ti<rawTags.length;ti++){
+      var ct=Admin.cleanField(rawTags[ti],{label:'Tag '+(ti+1),max:40,noCode:true});
+      if(!ct.ok) return bad('tags',ct.message);
+      if(!/^[A-Za-z0-9 \-]+$/.test(ct.value)) return bad('tags','Tag '+(ti+1)+' must be letters, numbers, space and dash only.');
       cTags.push(ct.value);
     }
-    var cCat=Admin.cleanField(document.getElementById('category').value, { label:'Category', oneOf:['FEATURE','MATCH_REPORT','ANALYSIS','INTERVIEW','OPINION','BREAKING'] });
-    if(!cCat.ok) return bad('category', cCat.message);
-    var cStatus=Admin.cleanField(document.getElementById('status').value, { label:'Status', oneOf:['DRAFT','PUBLISHED','REVIEW','ARCHIVED'] });
-    if(!cStatus.ok) return bad('status', cStatus.message);
-    // Inline figure guards: drafts may hold unfinished figures, but publishing
-    // requires a safe URL, real alt text and a reserved pixel size.
-    var bodyFigures=[];
-    try{ if(window.MinimsaahArticleBody) bodyFigures=window.MinimsaahArticleBody.listFigures(cBody.value); }catch(e){}
+    var cCat=Admin.cleanField(categoryEl.value,{label:'Category',oneOf:['FEATURE','MATCH_REPORT','ANALYSIS','INTERVIEW','OPINION','BREAKING']});
+    if(!cCat.ok) return bad('category',cCat.message);
+    var cStatus=Admin.cleanField(statusEl.value,{label:'Status',oneOf:['DRAFT','PUBLISHED','REVIEW','ARCHIVED']});
+    if(!cStatus.ok) return bad('status',cStatus.message);
+
+    var analysis=AB?AB.analyze(cBody.value):{figures:[],problems:[]};
+    var bodyFigures=analysis.figures;
     if(bodyFigures.length>FIGURE_LIMIT){
-      return bad('body', 'Articles can hold up to '+FIGURE_LIMIT+' inline figures. Remove '+(bodyFigures.length-FIGURE_LIMIT)+'.');
+      return bad('body','Articles can hold up to '+FIGURE_LIMIT+' inline figures. Remove '+(bodyFigures.length-FIGURE_LIMIT)+'.');
     }
     if(cStatus.value==='PUBLISHED'){
-      for(var fi=0; fi<bodyFigures.length; fi++){
+      if(analysis.problems.length){
+        var first=analysis.problems[0];
+        return bad('body',problemMessage(first,bodyFigures),first.lineIndex);
+      }
+      for(var fi=0;fi<bodyFigures.length;fi++){
         var fig=bodyFigures[fi];
-        if(!fig.src) return bad('body','Figure '+(fi+1)+' has an image URL that is not allowed. Use https:// or a site-relative path.');
-        if(!String(fig.alt||'').trim()) return bad('body','Figure '+(fi+1)+' needs alt text before publishing.');
-        if(!(fig.width&&fig.height)) return bad('body','Figure '+(fi+1)+' is missing its pixel size. Select it in the figures list, reload the image, then update the figure.');
+        if(!fig.loose&&!fig.src) return bad('body','Figure '+(fi+1)+' has an image URL that is not allowed. Use https:// or a site-relative path.',fig.lineIndex);
+        if(fig.loose) return bad('body','Figure '+(fi+1)+' is still a plain image URL. Open it in the figures list, add alt text, then Update.',fig.lineIndex);
+        if(!String(fig.alt||'').trim()) return bad('body','Figure '+(fi+1)+' needs alt text before publishing.',fig.lineIndex);
+        if(!(fig.width&&fig.height)) return bad('body','Figure '+(fi+1)+' is missing its pixel size. Select it in the figures list, reload the image, then update the figure.',fig.lineIndex);
+      }
+      btn.textContent='Checking images…';
+      await ensureFigureHealth(bodyFigures);
+      for(var fh=0;fh<bodyFigures.length;fh++){
+        if(bodyFigures[fh].src&&healthOf(bodyFigures[fh])==='error'){
+          return bad('body','Figure '+(fh+1)+' image could not be loaded. Replace it with a working upload before publishing.',bodyFigures[fh].lineIndex);
+        }
       }
     }
-    // Publish guards: never send a known-bad image live, and make an empty
-    // cover a deliberate choice (the branded fallback is fine, silence is not).
-    if(cCover.value && window.MinimsaahMedia && window.MinimsaahMedia.coverIssue({ coverImage:cCover.value })){
-      return bad('coverImage', 'That cover image cannot be used. Upload a real photo, or leave it empty for the MINIMSAAH fallback.');
+    if(cCover.value&&M&&M.coverIssue({coverImage:cCover.value})){
+      return bad('coverImage','That cover image cannot be used. Upload a real photo, or leave it empty for the MINIMSAAH fallback.');
     }
-    if(cStatus.value==='PUBLISHED' && !cCover.value){
+    if(cStatus.value==='PUBLISHED'&&!cCover.value){
       if(!window.confirm('This article has no cover photo. Publish it with the MINIMSAAH fallback card instead?')){
-        return bad('coverImage', 'Add a cover photo, or confirm the fallback to publish without one.');
+        return bad('coverImage','Add a cover photo, or confirm the fallback to publish without one.');
       }
     }
+    var issues=collectIssues();
     var payload={
-      title: cTitle.value,
-      slug: cSlug.value||undefined,
-      excerpt: cExcerpt.value||undefined,
-      body: cBody.value,
-      coverImage: cCover.value||undefined,
-      category: cCat.value,
-      tags: cTags,
-      status: cStatus.value,
-      featured: document.getElementById('featured').checked,
+      title:cTitle.value,
+      slug:cSlug.value||undefined,
+      excerpt:cExcerpt.value||undefined,
+      body:cBody.value,
+      coverImage:cCover.value||undefined,
+      category:cCat.value,
+      tags:cTags,
+      status:cStatus.value,
+      featured:featuredEl.checked,
     };
     try{
       if(Admin.useSupabase()){ await Admin.supaSave('articles',id,isEdit,payload); }
-      else if(isEdit) await Admin.request('/articles/'+encodeURIComponent(id),{method:'PUT', body: JSON.stringify(payload)});
-      else await Admin.request('/articles',{method:'POST', body: JSON.stringify(payload)});
-      ok.textContent=isEdit?'Updated!':'Created! Redirecting…';
-      ok.classList.remove('hidden');
+      else if(isEdit) await Admin.request('/articles/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(payload)});
+      else await Admin.request('/articles',{method:'POST',body:JSON.stringify(payload)});
+      okEl.textContent=(isEdit?'Updated':'Created')+(issues.errors.length||issues.warnings.length?' with '+(issues.errors.length+issues.warnings.length)+' checklist note'+((issues.errors.length+issues.warnings.length)===1?'':'s')+'.':'')+' Redirecting…';
+      okEl.classList.remove('hidden');
+      saveState.textContent='Saved';
+      dirty=false;
       setTimeout(function(){ location.href='/admin/articles.html'; },700);
     }catch(ex){
-      err.textContent=ex.message; err.classList.remove('hidden');
-      btn.textContent='Save Article'; btn.disabled=false;
+      showError(ex.message);
+      isSaving=false;
+      btn.textContent=saveLabel(); btn.disabled=false;
     }
   });
 })();

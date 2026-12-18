@@ -52,23 +52,39 @@ function loadArticleBody() {
 // Pure checks for figure lines inside one article body. The network pass runs
 // separately so this can be tested without touching an image host.
 function auditInlineFigures(AB, body) {
-  const figures = AB.listFigures(body || '');
+  const analysis = AB.analyze(body || '');
+  const figures = analysis.figures;
   const issues = [];
   const limit = AB.FIGURE_LIMIT || 30;
   if (figures.length > limit) {
     issues.push({ reason: 'too-many-inline-figures', detail: figures.length + ' figures' });
   }
+  const problemReasons = {
+    'loose-image-url': 'loose-inline-url',
+    'malformed-figure': 'malformed-inline-figure',
+    'markdown-image-link': 'markdown-inline-link',
+    'image-url-in-text': 'inline-url-in-text',
+    'unsafe-image-url': 'unsafe-inline-url',
+  };
+  for (const p of analysis.problems) {
+    issues.push({
+      reason: problemReasons[p.kind] || p.kind,
+      detail: 'line ' + (p.lineIndex + 1),
+      url: p.kind === 'loose-image-url' ? (figures[p.figureIndex] || {}).src : undefined,
+    });
+  }
   figures.forEach((fig, index) => {
+    // Loose and unsafe lines are already reported above; adding alt/size noise
+    // here would bury the actual fix.
+    if (fig.loose || !fig.src) return;
     const detail = 'figure ' + (index + 1);
-    if (!fig.src) {
-      issues.push({ reason: 'unsafe-inline-url', detail, url: fig.url });
-    } else if (!String(fig.alt || '').trim()) {
+    if (!String(fig.alt || '').trim()) {
       issues.push({ reason: 'missing-inline-alt', detail, url: fig.src });
     } else if (!(fig.width && fig.height)) {
       issues.push({ reason: 'missing-inline-size', detail, url: fig.src });
     }
   });
-  return { figures, issues };
+  return { figures, issues, problems: analysis.problems };
 }
 
 async function resolveConfig() {

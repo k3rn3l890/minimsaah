@@ -8,6 +8,7 @@
 <title>Article | MINIMSAAH</title>
 <meta name="description" content="Read in-depth sports journalism from Accra, Ghana.">
 <meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="referrer" content="no-referrer">
 <!--META:HEAD-START-->
 <meta property="og:type" content="article">
 <meta property="og:title" content="Article | MINIMSAAH">
@@ -26,7 +27,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/tailwind.css">
 <link rel="stylesheet" href="/assets/css/article-body.css">
+<link rel="stylesheet" href="/assets/css/article-reader.css">
 <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js" integrity="sha384-ZBvlAMcOinSpqbKp+h0PpJxrDWCO8veRjvEhIc+Wg2Um8ZUKrbyNtJChA7FhNtCF" crossorigin="anonymous"></script>
+<script src="/assets/js/article-reader.js" defer></script>
 <style>
 *:focus-visible{outline:2px solid #E63946;outline-offset:2px;border-radius:4px}
 </style>
@@ -131,6 +134,14 @@
   }
   var esc = L.esc, normRow = L.normRow, fmt = L.fmtDate, useSupabase = L.useSupabase;
   var getSlug = L.getSlug;
+  function initReader(root){
+    var R=window.MinimsaahArticleReader;
+    if(R&&R.init){ try{ R.init(root); return; }catch(e){} }
+    document.addEventListener('DOMContentLoaded',function(){
+      var ready=window.MinimsaahArticleReader;
+      if(ready&&ready.init){ try{ ready.init(root); }catch(e){} }
+    });
+  }
   function loadSupabase(slug){
     return L.loadOne({ table: 'articles', select: '*,author:users(first_name,last_name,bio)', withAuthor: true, view: 'articles' });
   }
@@ -165,6 +176,7 @@
       }
       body.innerHTML=bodyHtml || '<p class="text-gray-500">No content.</p>';
       try { if (window.MinimsaahArticleBody) window.MinimsaahArticleBody.hydrate(body); } catch (e) {}
+      initReader(body);
       // tags
       L.renderTags(a.tags);
       L.setPageState('content');

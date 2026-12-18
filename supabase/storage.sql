@@ -1,23 +1,19 @@
 -- MINIMSAAH — Storage bucket minimsaah-media (Public ON, no card)
 -- Run after creating bucket in Dashboard → Storage → New bucket → minimsaah-media → Public: ON
+-- Phase 3: finalized objects are public; temporary signed-upload objects
+-- under incoming/ are NOT readable publicly. Only service_role (the
+-- upload-intent / finalize / delete doors) can write or delete.
 
--- Public read for all (covers hero, covers, thumbnails, w=3840 kept)
+-- Public read for finalized files (covers hero, covers, thumbnails, inline
+-- figures). Un-finalized uploads live under incoming/ and stay private.
 drop policy if exists "public_read" on storage.objects;
-create policy "public_read" on storage.objects for select using (bucket_id = 'minimsaah-media');
+create policy "public_read" on storage.objects for select
+using (bucket_id = 'minimsaah-media' and name not like 'incoming/%');
 
--- Staff-only upload/update (role-gated via public.is_staff(); SUBSCRIBERs denied).
--- Requires supabase/rls.sql (defines is_staff()) to be applied first.
+-- No browser INSERT/UPDATE/DELETE policies. Old direct staff policies are
+-- dropped; uploads go through signed URLs minted by /api/media/upload-intent
+-- and every final object is re-written by /api/media/finalize after magic-byte
+-- + sharp validation (images 8MB, library video 50MB, SVG/HTML/JS/PHP/exe/
+-- sh/bat/cmd/ps1 rejected, EXIF/GPS stripped).
 drop policy if exists "staff_upload" on storage.objects;
-create policy "staff_upload" on storage.objects for insert
-with check (bucket_id = 'minimsaah-media' and public.is_staff());
-
 drop policy if exists "staff_update" on storage.objects;
-create policy "staff_update" on storage.objects for update
-using (bucket_id = 'minimsaah-media' and public.is_staff())
-with check (bucket_id = 'minimsaah-media' and public.is_staff());
-
--- Deletes only via Pages Functions (service_role), no anon delete policy = blocked by default
--- Upload caps are enforced in admin/js/admin.js (images 8MB + allowlisted
--- extensions, library video 50MB, SVG/HTML/JS/PHP/exe/sh/bat/ps1 blocked as
--- stored-XSS) AND must be re-checked wherever a future server upload door
--- is added — Storage policies alone cannot inspect mime/size reliably.

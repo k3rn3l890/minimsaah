@@ -1,6 +1,6 @@
 /**
  * Shared staff-authorization decision for the privileged API doors
- * (api/admin/delete.js, api/upload-approve.js).
+ * (api/admin/delete.js, api/media/upload-intent.js, api/media/finalize.js).
  *
  * The database profile (public.users) is the ONLY source of truth. A
  * role claim inside the JWT's user_metadata is never consulted here:
