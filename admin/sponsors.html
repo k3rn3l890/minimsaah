@@ -122,7 +122,7 @@
     try{
       var up=await Admin.supaUpload(file, { alt: name }, { imagesOnly: true });
       var sb=Admin.supa();
-      var ins=await sb.from('sponsors').insert({ id: ('sp-'+Date.now().toString(36)), name: name, logo_url: up.url, priority: priority, active: true });
+      var ins=await sb.from('sponsors').insert({ id: ('sp-'+Date.now().toString(36)), name: name, logo_url: up.url, logo_width: up.width || null, logo_height: up.height || null, priority: priority, active: true });
       if(ins.error) throw new Error(ins.error.message);
       document.getElementById('name').value=''; document.getElementById('logo').value=''; Admin.toast('Added'); load();
     }catch(ex){ ferr(ex.message||'Could not add sponsor.'); }

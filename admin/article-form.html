@@ -1097,6 +1097,8 @@
       var frame=document.createElement('div');
       frame.className='aspect-[4/3] bg-[#111] overflow-hidden';
       var img=document.createElement('img');
+      img.width=it.width||800;
+      img.height=it.height||600;
       img.src=it.url;
       img.alt=it.alt||'';
       img.loading='lazy';

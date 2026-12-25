@@ -596,6 +596,25 @@
   // ─── Hydrate Partners strip ───────────────────────────────────
   // Shown sponsors from DB (max 12). If DB is empty/offline, the static
   // fallback logos in the HTML keep showing — never an empty strip.
+  // Intrinsic sizes for built-in partner SVGs, used when a sponsor row has
+  // no stored dimensions yet (legacy cache or before the SQL migration).
+  var SPONSOR_LOGO_DIMS = {
+    '/assets/img/partners/nike.svg': [79, 28],
+    '/assets/img/partners/adidas.svg': [41, 28],
+    '/assets/img/partners/puma.svg': [90, 28],
+    '/assets/img/partners/fila.svg': [83, 28],
+    '/assets/img/partners/under-armour.svg': [48, 28],
+  };
+
+  function sponsorLogoDims(v, logo) {
+    var w = parseInt(v && (v.logoWidth != null ? v.logoWidth : v.logo_width), 10);
+    var h = parseInt(v && (v.logoHeight != null ? v.logoHeight : v.logo_height), 10);
+    if (w > 0 && h > 0) return [w, h];
+    var known = SPONSOR_LOGO_DIMS[logo];
+    if (known) return known;
+    return [120, 28];
+  }
+
   function sponsorChip(v, hideFromReader) {
     var name = (v && v.name) || 'Partner';
     var logo = (v && (v.logoUrl || v.logo_url)) || '';
@@ -604,6 +623,9 @@
     if (hideFromReader) span.setAttribute('aria-hidden', 'true');
     if (logo) {
       var img = document.createElement('img');
+      var dims = sponsorLogoDims(v, logo);
+      img.setAttribute('width', String(dims[0]));
+      img.setAttribute('height', String(dims[1]));
       img.src = logo;
       img.alt = hideFromReader ? '' : name;
       img.setAttribute('loading', 'lazy');

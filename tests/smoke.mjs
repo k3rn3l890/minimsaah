@@ -3107,6 +3107,59 @@ describe('lazy-image dimensions', () => {
     }
     assert.deepEqual(bad, []);
   });
+
+  it('programmatic lazy images set explicit width and height', () => {
+    const files = [
+      ...trackedFiles('.html'),
+      ...trackedFiles('.js', path.join(ROOT, 'assets', 'js')),
+      ...trackedFiles('.js', path.join(ROOT, 'admin', 'js')),
+    ];
+    const bad = [];
+    for (const p of files) {
+      const lines = fs.readFileSync(p, 'utf8').split(/\r?\n/);
+      lines.forEach((line, i) => {
+        if (!/createElement\(\s*['"]img['"]\s*\)/.test(line)) return;
+        const block = [];
+        for (const l of lines.slice(i, i + 24)) {
+          block.push(l);
+          if (/appendChild\(/.test(l)) break;
+        }
+        const text = block.join('\n');
+        const lazy = /\.loading\s*=\s*['"]lazy['"]|setAttribute\(\s*['"]loading['"]\s*,\s*['"]lazy['"]\s*\)/.test(text);
+        if (!lazy) return;
+        const hasWidth = /\.width\s*=|setAttribute\(\s*['"]width['"]/.test(text);
+        const hasHeight = /\.height\s*=|setAttribute\(\s*['"]height['"]/.test(text);
+        if (!hasWidth || !hasHeight) bad.push(`${path.relative(ROOT, p)}:${i + 1}`);
+      });
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  it('sponsor chips reserve dimensions before assigning the logo source', () => {
+    const js = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'app.js'), 'utf8');
+    const start = js.indexOf('function sponsorChip(');
+    assert.notEqual(start, -1, 'sponsorChip exists');
+    const block = js.slice(start, js.indexOf('\n  }', start));
+    const widthAt = block.search(/setAttribute\(\s*['"]width['"]/);
+    const heightAt = block.search(/setAttribute\(\s*['"]height['"]/);
+    const srcAt = block.search(/img\.src\s*=/);
+    assert.ok(widthAt !== -1 && heightAt !== -1, 'sponsor img declares width and height');
+    assert.ok(widthAt < srcAt && heightAt < srcAt, 'dimensions are set before src');
+    assert.ok(/setAttribute\(\s*['"]loading['"]\s*,\s*['"]lazy['"]\s*\)/.test(block), 'sponsor logo stays lazy');
+  });
+
+  it('sponsor schema and admin persist logo dimensions', () => {
+    const sql = fs.readFileSync(path.join(ROOT, 'supabase', 'sponsors.sql'), 'utf8');
+    for (const col of ['logo_width', 'logo_height']) {
+      assert.ok(sql.includes(`${col} integer`), `${col} column defined`);
+      assert.ok(sql.includes(`add column if not exists ${col} integer`), `${col} migrated for existing installs`);
+    }
+    assert.ok(sql.includes('from public.media'), 'existing uploaded logos backfilled from media');
+    assert.ok(sql.includes("'sponsor-nike', 79, 28"), 'seed logo dimensions filled');
+    const admin = fs.readFileSync(path.join(ROOT, 'admin', 'sponsors.html'), 'utf8');
+    assert.ok(/logo_width:\s*up\.width\s*\|\|\s*null/.test(admin), 'admin saves logo width');
+    assert.ok(/logo_height:\s*up\.height\s*\|\|\s*null/.test(admin), 'admin saves logo height');
+  });
 });
 
 // ---- 20. Head partial: one source of truth, no pasted copies ----
